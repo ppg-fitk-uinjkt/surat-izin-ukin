@@ -1,13 +1,14 @@
 import React from 'react';
 
 /**
- * Komponen input reusable dengan gaya modern clean (latar lembut seperti desain referensi).
+ * Komponen input reusable dengan gaya modern clean serta dukungan elemen kanan (misal tombol lihat password).
  */
 export function InputField({
   id,
   label,
   required = false,
   icon: Icon,
+  rightElement = null,
   error = '',
   helper = '',
   readOnly = false,
@@ -47,7 +48,7 @@ export function InputField({
           disabled={disabled}
           className={`w-full rounded-xl border px-3.5 py-2.5 text-sm transition-all focus:outline-none focus:ring-4 ${
             Icon ? 'pl-10' : ''
-          } ${
+          } ${rightElement ? 'pr-20' : ''} ${
             isLocked
               ? 'bg-slate-100 border-slate-200 text-slate-600 cursor-not-allowed'
               : error
@@ -56,6 +57,11 @@ export function InputField({
           }`}
           {...props}
         />
+        {rightElement && (
+          <div className="absolute inset-y-0 right-0 flex items-center pr-2">
+            {rightElement}
+          </div>
+        )}
       </div>
       {error ? (
         <p className="text-xs text-rose-600 font-medium">{error}</p>

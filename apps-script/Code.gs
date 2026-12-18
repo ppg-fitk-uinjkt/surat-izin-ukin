@@ -20,6 +20,7 @@ var SHEET_SETTINGS = 'Settings';
 var MASTER_HEADERS = [
   'No.',
   'Nomor Akun',
+  'NIK',
   'Nama Lengkap',
   'Bidang Studi',
   'Kelas',
@@ -120,9 +121,9 @@ function setupAwalSistem() {
   // Migrasi otomatis format nomor surat lama jika masih pakai default awal
   migrateLegacyLetterNumberSettings_(settingsSheet);
 
-  masterSheet.setColumnWidths(1, 5, 180);
+  masterSheet.setColumnWidths(1, 6, 180);
   masterSheet.setColumnWidth(1, 65);
-  masterSheet.setColumnWidth(3, 250);
+  masterSheet.setColumnWidth(4, 250);
   settingsSheet.setColumnWidth(1, 220);
   settingsSheet.setColumnWidth(2, 320);
   settingsSheet.setColumnWidth(3, 380);
@@ -179,7 +180,8 @@ function doGet(e) {
 
     if (action === 'lookup') {
       var nomorAkun = (e && e.parameter && e.parameter.nomor_akun) || '';
-      return handleLookup_(nomorAkun);
+      var nikParam = (e && e.parameter && e.parameter.nik) || '';
+      return handleLookup_(nomorAkun, nikParam);
     }
 
     if (action === 'verify') {
@@ -202,6 +204,11 @@ function doPost(e) {
     var bodyText = (e && e.postData && e.postData.contents) || '{}';
     var body = JSON.parse(bodyText);
 
+    if (body.action === 'lookup') {
+      var lookupPayload = body.payload || {};
+      return handleLookup_(lookupPayload.nomor_akun, lookupPayload.nik);
+    }
+
     if (body.action === 'preview') {
       return handlePreview_(body.payload || {});
     }
@@ -218,20 +225,25 @@ function doPost(e) {
   }
 }
 
-function handleLookup_(nomorAkun) {
+function handleLookup_(nomorAkun, nik) {
   var cleanAccount = String(nomorAkun || '').trim();
-  if (!cleanAccount) {
-    return jsonResponse_({ ok: false, message: 'Nomor Akun wajib diisi.' });
+  var cleanNik = String(nik || '').trim();
+  if (!cleanAccount || !cleanNik) {
+    return jsonResponse_({
+      ok: false,
+      message: 'Nomor Akun dan NIK wajib diisi.',
+    });
   }
 
   var settings = getSettingsMap_();
   var maxLimit = Number(settings.max_generate_limit || 3);
 
   var student = findMasterStudent_(cleanAccount);
-  if (!student) {
+  if (!student || String(student.nik || '').trim() !== cleanNik) {
     return jsonResponse_({
       ok: false,
-      message: 'Nomor Akun tidak terdaftar pada data PPG FITK UIN Jakarta Batch 1 2026.',
+      message:
+        'Nomor Akun atau NIK tidak cocok. Pastikan Nomor Akun dan NIK sesuai data PPG FITK UIN Jakarta.',
     });
   }
 
@@ -241,7 +253,12 @@ function handleLookup_(nomorAkun) {
   return jsonResponse_({
     ok: true,
     data: {
-      student: student,
+      student: {
+        nomor_akun: student.nomor_akun,
+        nama_lengkap: student.nama_lengkap,
+        bidang_studi: student.bidang_studi,
+        kelas_ppg: student.kelas_ppg,
+      },
       quota: {
         used: used,
         max: maxLimit,
@@ -326,9 +343,13 @@ function handlePreview_(payload) {
   }
 
   var cleanAccount = String(payload.nomor_akun || '').trim();
+  var cleanNik = String(payload.nik || '').trim();
   var student = findMasterStudent_(cleanAccount);
-  if (!student) {
-    return jsonResponse_({ ok: false, message: 'Nomor Akun tidak valid.' });
+  if (!student || String(student.nik || '').trim() !== cleanNik) {
+    return jsonResponse_({
+      ok: false,
+      message: 'Sesi autentikasi tidak valid. Silakan login ulang menggunakan Nomor Akun dan NIK.',
+    });
   }
 
   var maxLimit = Number(settings.max_generate_limit || 3);
@@ -395,9 +416,13 @@ function handleSubmit_(payload) {
   }
 
   var cleanAccount = String(payload.nomor_akun || '').trim();
+  var cleanNik = String(payload.nik || '').trim();
   var student = findMasterStudent_(cleanAccount);
-  if (!student) {
-    return jsonResponse_({ ok: false, message: 'Nomor Akun tidak valid.' });
+  if (!student || String(student.nik || '').trim() !== cleanNik) {
+    return jsonResponse_({
+      ok: false,
+      message: 'Sesi autentikasi tidak valid. Silakan login ulang menggunakan Nomor Akun dan NIK.',
+    });
   }
 
   var finalNama = String(payload.nama_lengkap || '').trim() || student.nama_lengkap;
@@ -843,7 +868,7 @@ function ensureMasterSheet_(ss) {
   }
 
   styleHeaderRow_(sheet, MASTER_HEADERS.length);
-  sheet.getRange('B:B').setNumberFormat('@');
+  sheet.getRange('B:C').setNumberFormat('@');
   return sheet;
 }
 
@@ -1219,9 +1244,10 @@ function findMasterStudent_(nomorAkun) {
     if (rowAccount === nomorAkun) {
       return {
         nomor_akun: rowAccount,
-        nama_lengkap: String(rows[i][2] || '').trim(),
-        bidang_studi: String(rows[i][3] || '').trim(),
-        kelas_ppg: String(rows[i][4] || '').trim(),
+        nik: String(rows[i][2] || '').trim(),
+        nama_lengkap: String(rows[i][3] || '').trim(),
+        bidang_studi: String(rows[i][4] || '').trim(),
+        kelas_ppg: String(rows[i][5] || '').trim(),
       };
     }
   }

@@ -29,6 +29,7 @@ export default function App() {
   const [lookupError, setLookupError] = useState('');
 
   const [student, setStudent] = useState(null);
+  const [authNik, setAuthNik] = useState('');
   const [quota, setQuota] = useState({
     used: 0,
     max: 3,
@@ -72,19 +73,20 @@ export default function App() {
     };
   }, []);
 
-  const handleLookup = async (nomorAkun) => {
+  const handleLookup = async (nomorAkun, nik) => {
     setLookupLoading(true);
     setLookupError('');
     setSubmitError('');
 
     try {
-      const res = await lookupStudentByAccount(nomorAkun);
+      const res = await lookupStudentByAccount(nomorAkun, nik);
       if (!res?.ok) {
-        setLookupError(res?.message || 'Nomor Akun tidak ditemukan.');
+        setLookupError(res?.message || 'Nomor Akun atau NIK tidak sesuai.');
         return;
       }
 
       setStudent(res.data.student);
+      setAuthNik(nik);
       setQuota(res.data.quota);
       setExistingSubmission(res.data.submission || null);
       setStep(2);
@@ -98,6 +100,7 @@ export default function App() {
   const handleChangeAccount = () => {
     setStep(1);
     setStudent(null);
+    setAuthNik('');
     setExistingSubmission(null);
     setSubmitResult(null);
     setLookupError('');
@@ -108,9 +111,10 @@ export default function App() {
   const handleRequestPreview = async (payload) => {
     setPreviewLoading(true);
     setSubmitError('');
+    const authedPayload = { ...payload, nik: authNik };
 
     try {
-      const res = await previewLetterFromTemplate(payload);
+      const res = await previewLetterFromTemplate(authedPayload);
       if (!res?.ok) {
         setSubmitError(
           res?.message || 'Gagal menyiapkan pratinjau dari template surat.'
@@ -122,7 +126,7 @@ export default function App() {
         open: true,
         data: res.data,
         payload: {
-          ...payload,
+          ...authedPayload,
           temp_preview_file_id: res.data.temp_file_id || '',
         },
       });

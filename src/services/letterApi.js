@@ -23,21 +23,32 @@ export async function fetchAppConfig() {
 }
 
 /**
- * Mencari data mahasiswa berdasarkan Nomor Akun dan status kuota/edit sebelumnya.
+ * Memverifikasi login mahasiswa berdasarkan Nomor Akun dan NIK (password) melalui POST
+ * agar NIK tidak terekspos di URL query string.
  */
-export async function lookupStudentByAccount(nomorAkun) {
+export async function lookupStudentByAccount(nomorAkun, nik) {
   const cleanAccount = String(nomorAkun || '').trim();
-  if (!cleanAccount) {
-    return { ok: false, message: 'Nomor Akun wajib diisi.' };
+  const cleanNik = String(nik || '').trim();
+  if (!cleanAccount || !cleanNik) {
+    return { ok: false, message: 'Nomor Akun dan NIK wajib diisi.' };
   }
 
   const endpoint = ensureEndpoint();
-  const url = `${endpoint}?action=lookup&nomor_akun=${encodeURIComponent(
-    cleanAccount
-  )}&_t=${Date.now()}`;
-  const res = await fetch(url, { method: 'GET' });
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8',
+    },
+    body: JSON.stringify({
+      action: 'lookup',
+      payload: {
+        nomor_akun: cleanAccount,
+        nik: cleanNik,
+      },
+    }),
+  });
   if (!res.ok) {
-    throw new Error('Gagal menghubungi server untuk membaca data mahasiswa.');
+    throw new Error('Gagal menghubungi server untuk verifikasi akun.');
   }
   return res.json();
 }
