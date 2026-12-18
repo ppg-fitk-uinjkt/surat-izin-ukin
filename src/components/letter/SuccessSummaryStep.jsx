@@ -74,7 +74,9 @@ export function SuccessSummaryStep({
             </p>
           </div>
           <div>
-            <p className="text-slate-500 text-xs">Sekolah Tujuan</p>
+            <p className="text-slate-500 text-xs">
+              {submission?.jenis_sekolah || 'Sekolah / Madrasah'} Tujuan
+            </p>
             <p className="font-semibold text-slate-900 mt-0.5">
               {submission?.nama_sekolah}
             </p>

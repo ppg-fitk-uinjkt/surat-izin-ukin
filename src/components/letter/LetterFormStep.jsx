@@ -42,6 +42,7 @@ export function LetterFormStep({
     email: '',
     panggilan: '',
     nama_kepala_sekolah: '',
+    jenis_sekolah: '',
     nama_sekolah: '',
     kelas_mengajar: '',
     mata_pelajaran: '',
@@ -59,6 +60,7 @@ export function LetterFormStep({
       email: existingSubmission?.email || '',
       panggilan: existingSubmission?.panggilan || '',
       nama_kepala_sekolah: existingSubmission?.nama_kepala_sekolah || '',
+      jenis_sekolah: existingSubmission?.jenis_sekolah || '',
       nama_sekolah: existingSubmission?.nama_sekolah || '',
       kelas_mengajar: existingSubmission?.kelas_mengajar || '',
       mata_pelajaran:
@@ -91,6 +93,7 @@ export function LetterFormStep({
     email: form.email.trim(),
     panggilan: form.panggilan,
     nama_kepala_sekolah: form.nama_kepala_sekolah.trim(),
+    jenis_sekolah: form.jenis_sekolah,
     nama_sekolah: form.nama_sekolah.trim(),
     kelas_mengajar: form.kelas_mengajar.trim(),
     mata_pelajaran: form.mata_pelajaran.trim(),
@@ -113,6 +116,9 @@ export function LetterFormStep({
     }
     if (!form.nama_kepala_sekolah.trim()) {
       nextErrors.nama_kepala_sekolah = 'Nama Kepala Sekolah wajib diisi.';
+    }
+    if (!form.jenis_sekolah) {
+      nextErrors.jenis_sekolah = 'Pilih Sekolah atau Madrasah.';
     }
     if (!form.nama_sekolah.trim()) {
       nextErrors.nama_sekolah = 'Nama Sekolah/Madrasah wajib diisi.';
@@ -281,17 +287,33 @@ export function LetterFormStep({
               />
             </div>
 
-            <InputField
-              id="nama_sekolah"
-              label="Nama Sekolah / Madrasah"
-              required
-              icon={Building2}
-              placeholder="Contoh: MAN 1 Tangerang Selatan / MI Al-Hidayah"
-              value={form.nama_sekolah}
-              onChange={handleChange('nama_sekolah')}
-              error={errors.nama_sekolah}
-              disabled={isLocked}
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <SelectField
+                id="jenis_sekolah"
+                label="Jenis Sekolah / Madrasah"
+                required
+                icon={Building2}
+                options={config?.jenis_sekolah_options || ['Sekolah', 'Madrasah']}
+                placeholder="Pilih jenis"
+                value={form.jenis_sekolah}
+                onChange={handleChange('jenis_sekolah')}
+                error={errors.jenis_sekolah}
+                disabled={isLocked}
+              />
+
+              <InputField
+                id="nama_sekolah"
+                label="Nama Sekolah / Madrasah"
+                required
+                icon={Building2}
+                placeholder="Contoh: MAN 1 Tangerang Selatan / MI Al-Hidayah"
+                value={form.nama_sekolah}
+                onChange={handleChange('nama_sekolah')}
+                error={errors.nama_sekolah}
+                disabled={isLocked}
+                className="sm:col-span-2"
+              />
+            </div>
           </section>
 
           {/* Bagian 3: Jadwal Pelaksanaan UKIN */}

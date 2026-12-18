@@ -48,6 +48,7 @@ var PERMOHONAN_HEADERS = [
   'status_email',
   'created_at',
   'updated_at',
+  'jenis_sekolah',
 ];
 
 function onOpen() {
@@ -99,6 +100,7 @@ function setupAwalSistem() {
     ['template_doc_id', templateDocId, 'ID Google Docs template surat resmi (berisi tag {{...}})'],
     ['overwrite_drive_file', 'TRUE', 'TRUE = file PDF lama dipindah ke Trash saat user edit'],
     ['panggilan_options', 'Bapak,Ibu', 'Daftar opsi dropdown {{Panggilan}} dipisah koma'],
+    ['jenis_sekolah_options', 'Sekolah,Madrasah', 'Daftar opsi dropdown {{Jenis Sekolah}} dipisah koma'],
     ['email_subject_template', '[FITK UIN Jakarta] Surat Permohonan Izin Mengajar UKIN PPG - {{Nama Lengkap}}', 'Template subjek email terkirim'],
     ['email_cc', '', 'Opsional email CC (kosongkan jika tidak perlu)'],
     ['program_title', 'Program Pendidikan Profesi Guru (PPG) Dalam Jabatan', 'Nama program yang tampil di web'],
@@ -419,6 +421,7 @@ function handleSubmit_(payload) {
     status_email: emailStatus,
     created_at: createdAt,
     updated_at: nowIso,
+    jenis_sekolah: String(payload.jenis_sekolah || '').trim(),
   };
 
   var rowValues = PERMOHONAN_HEADERS.map(function (key) {
@@ -482,6 +485,7 @@ function fillTemplateDocument_(docId, opts) {
     '{{Tanggal Surat}}': opts.tanggalSurat,
     '{{Panggilan}}': payload.panggilan || '',
     '{{Nama Kepala Sekolah}}': payload.nama_kepala_sekolah || '',
+    '{{Jenis Sekolah}}': payload.jenis_sekolah || '',
     '{{Nama Sekolah}}': payload.nama_sekolah || '',
     '{{Nama Lengkap}}': opts.namaLengkap || student.nama_lengkap,
     '{{Nomor Akun}}': student.nomor_akun,
@@ -641,7 +645,7 @@ function sendLetterEmail_(opts) {
     '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Nomor Akun / NIM</td><td style="padding:5px 0; color:#0f172a;">' + escapeHtml_(student.nomor_akun) + '</td></tr>' +
     '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Bidang Studi</td><td style="padding:5px 0; color:#0f172a;">' + escapeHtml_(student.bidang_studi) + '</td></tr>' +
     '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Tujuan Kepala Sekolah</td><td style="padding:5px 0; color:#0f172a;">' + escapeHtml_(sekolahTujuan) + '</td></tr>' +
-    '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Sekolah / Madrasah</td><td style="padding:5px 0; color:#0f172a; font-weight:600;">' + escapeHtml_(payload.nama_sekolah || '') + '</td></tr>' +
+    '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">' + escapeHtml_(payload.jenis_sekolah || 'Sekolah / Madrasah') + '</td><td style="padding:5px 0; color:#0f172a; font-weight:600;">' + escapeHtml_(payload.nama_sekolah || '') + '</td></tr>' +
     '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Kelas / Mapel</td><td style="padding:5px 0; color:#0f172a;">' + escapeHtml_((payload.kelas_mengajar || '') + ' / ' + (payload.mata_pelajaran || '')) + '</td></tr>' +
     '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Waktu Pelaksanaan</td><td style="padding:5px 0; color:#0f172a;">' + escapeHtml_(waktuPelaksanaan) + '</td></tr>' +
     '</table>' +
@@ -919,7 +923,7 @@ function resolveOrCreateTemplateDoc_(existingId, docTitle, parentFolder) {
   pMhs.editAsText().setFontFamily(fontFamily).setFontSize(11);
 
   var pIsi3 = body.appendParagraph(
-    'untuk melaksanakan praktik mengajar dan melakukan perekaman video pembelajaran di sekolah/madrasah yang Bapak/Ibu pimpin, dengan rincian sebagai berikut:'
+    'untuk melaksanakan praktik mengajar dan melakukan perekaman video pembelajaran di {{Jenis Sekolah}} yang Bapak/Ibu pimpin, dengan rincian sebagai berikut:'
   );
   pIsi3.editAsText().setFontFamily(fontFamily).setFontSize(11);
 
@@ -990,11 +994,18 @@ function buildPublicConfig_(settings) {
     .map(function (s) { return s.trim(); })
     .filter(Boolean);
 
+  var rawJenisSekolah = settings.jenis_sekolah_options || 'Sekolah,Madrasah';
+  var jenisSekolahList = rawJenisSekolah
+    .split(',')
+    .map(function (s) { return s.trim(); })
+    .filter(Boolean);
+
   return {
     system_enabled: String(settings.system_enabled || 'TRUE').toUpperCase() === 'TRUE',
     closed_message: settings.closed_message || '',
     max_generate_limit: Number(settings.max_generate_limit || 3),
     panggilan_options: panggilanList,
+    jenis_sekolah_options: jenisSekolahList,
     program_title: settings.program_title || 'PPG Dalam Jabatan',
     batch_label: settings.batch_label || 'Batch 1 Tahun 2026',
     contact_helpdesk: settings.contact_helpdesk || 'fitk@apps.uinjkt.ac.id',
