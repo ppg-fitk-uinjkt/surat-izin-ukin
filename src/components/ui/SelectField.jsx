@@ -30,21 +30,21 @@ export function SelectField({
       )}
       <div className="relative">
         {Icon && (
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-500">
             <Icon className="w-4 h-4" />
           </div>
         )}
         <select
           id={id}
           disabled={disabled}
-          className={`w-full appearance-none rounded-xl border px-3.5 py-2.5 pr-10 text-sm transition-colors focus:outline-none focus:ring-4 ${
+          className={`w-full appearance-none rounded-xl border px-3.5 py-2.5 pr-10 text-sm transition-all focus:outline-none focus:ring-4 ${
             Icon ? 'pl-10' : ''
           } ${
             disabled
-              ? 'bg-slate-100/80 border-slate-200 text-slate-600 cursor-not-allowed'
+              ? 'bg-slate-100 border-slate-200 text-slate-600 cursor-not-allowed'
               : error
-                ? 'bg-white border-rose-300 text-slate-900 focus:border-rose-500 focus:ring-rose-500/15'
-                : 'bg-white border-slate-300 text-slate-900 focus:border-uin-600 focus:ring-uin-500/15'
+                ? 'bg-rose-50/40 border-rose-300 text-slate-900 focus:bg-white focus:border-rose-500 focus:ring-rose-500/15'
+                : 'bg-slate-100/85 border-slate-200/80 text-slate-900 focus:bg-white focus:border-[#1565C0] focus:ring-[#1565C0]/15'
           }`}
           {...props}
         >

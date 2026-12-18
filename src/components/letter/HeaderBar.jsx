@@ -1,37 +1,28 @@
 import React from 'react';
-import { GraduationCap, MailCheck, FlaskConical } from 'lucide-react';
-import { Badge } from '../ui/Badge';
+import { GraduationCap, MailCheck } from 'lucide-react';
 
-export function HeaderBar({ config, mockMode }) {
+export function HeaderBar({ config }) {
   return (
-    <header className="bg-white border-b border-slate-200/90 sticky top-0 z-30 backdrop-blur-md bg-white/95">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-uin-700 text-white flex items-center justify-center shadow-sm shrink-0">
-            <GraduationCap className="w-6 h-6" />
+    <header className="w-full border-b border-white/15 bg-[#083873]/55 backdrop-blur-md sticky top-0 z-30">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-white text-[#0C4A8A] flex items-center justify-center shadow-sm shrink-0">
+            <GraduationCap className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                Surat Izin Mengajar UKIN PPG
-              </h1>
-              {mockMode && (
-                <Badge tone="amber" icon={FlaskConical}>
-                  Preview Localhost
-                </Badge>
-              )}
-            </div>
-            <p className="text-xs sm:text-sm text-slate-500">
+            <h1 className="text-sm sm:text-base font-bold text-white tracking-tight">
+              Surat Izin Mengajar UKIN PPG
+            </h1>
+            <p className="text-xs text-blue-100/85">
               FITK UIN Syarif Hidayatullah Jakarta &bull;{' '}
               {config?.batch_label || 'Batch 1 Tahun 2026'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <Badge tone="blue" icon={MailCheck}>
-            Kirim Otomatis ke Email
-          </Badge>
+        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 border border-white/20 text-xs font-medium text-white self-start sm:self-auto">
+          <MailCheck className="w-3.5 h-3.5 text-sky-200" />
+          <span>Otomatis Terkirim ke Email</span>
         </div>
       </div>
     </header>

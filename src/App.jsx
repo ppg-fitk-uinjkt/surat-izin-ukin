@@ -4,8 +4,8 @@ import { Loader2, ShieldAlert } from 'lucide-react';
 import {
   fetchAppConfig,
   lookupStudentByAccount,
+  previewLetterFromTemplate,
   submitLetterRequest,
-  isMockMode,
 } from './services/letterApi';
 import { HeaderBar } from './components/letter/HeaderBar';
 import { StepIndicator } from './components/letter/StepIndicator';
@@ -13,12 +13,9 @@ import { AccountLookupStep } from './components/letter/AccountLookupStep';
 import { LetterFormStep } from './components/letter/LetterFormStep';
 import { SuccessSummaryStep } from './components/letter/SuccessSummaryStep';
 import { LetterPreviewModal } from './components/letter/LetterPreviewModal';
-import { ConfirmSubmitModal } from './components/letter/ConfirmSubmitModal';
 import { Card } from './components/ui/Card';
 
 export default function App() {
-  const mockMode = isMockMode();
-
   const [config, setConfig] = useState(null);
   const [configLoading, setConfigLoading] = useState(true);
   const [configError, setConfigError] = useState('');
@@ -28,11 +25,20 @@ export default function App() {
   const [lookupError, setLookupError] = useState('');
 
   const [student, setStudent] = useState(null);
-  const [quota, setQuota] = useState({ used: 0, max: 3, remaining: 3, is_locked: false });
+  const [quota, setQuota] = useState({
+    used: 0,
+    max: 3,
+    remaining: 3,
+    is_locked: false,
+  });
   const [existingSubmission, setExistingSubmission] = useState(null);
 
-  const [previewState, setPreviewState] = useState({ open: false, data: null, existing: null });
-  const [confirmState, setConfirmState] = useState({ open: false, payload: null });
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewModal, setPreviewModal] = useState({
+    open: false,
+    data: null,
+    payload: null,
+  });
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -92,38 +98,58 @@ export default function App() {
     setSubmitResult(null);
     setLookupError('');
     setSubmitError('');
+    setPreviewModal({ open: false, data: null, payload: null });
   };
 
-  const handleOpenPreview = (data, existing) => {
-    setPreviewState({ open: true, data, existing });
-  };
-
-  const handleRequestSubmit = (payload) => {
+  const handleRequestPreview = async (payload) => {
+    setPreviewLoading(true);
     setSubmitError('');
-    setConfirmState({ open: true, payload });
+
+    try {
+      const res = await previewLetterFromTemplate(payload);
+      if (!res?.ok) {
+        setSubmitError(
+          res?.message || 'Gagal menyiapkan pratinjau dari template surat.'
+        );
+        return;
+      }
+
+      setPreviewModal({
+        open: true,
+        data: res.data,
+        payload: {
+          ...payload,
+          temp_preview_file_id: res.data.temp_file_id || '',
+        },
+      });
+    } catch (err) {
+      setSubmitError(err.message || 'Gagal memuat pratinjau template surat.');
+    } finally {
+      setPreviewLoading(false);
+    }
   };
 
-  const handleConfirmSubmit = async () => {
-    if (!confirmState.payload) return;
+  const handleConfirmGenerate = async () => {
+    if (!previewModal.payload) return;
     setSubmitting(true);
     setSubmitError('');
 
     try {
-      const res = await submitLetterRequest(confirmState.payload);
+      const res = await submitLetterRequest(previewModal.payload);
       if (!res?.ok) {
         setSubmitError(res?.message || 'Gagal memproses permohonan surat.');
-        setConfirmState({ open: false, payload: null });
+        setPreviewModal({ open: false, data: null, payload: null });
         return;
       }
 
       setQuota(res.data.quota);
-      setExistingSubmission(res.data.submission || confirmState.payload);
+      setExistingSubmission(res.data.submission || previewModal.payload);
       setSubmitResult(res.data);
-      setConfirmState({ open: false, payload: null });
+      setPreviewModal({ open: false, data: null, payload: null });
       setStep(3);
     } catch (err) {
       setSubmitError(err.message || 'Terjadi gangguan jaringan saat mengirim.');
-      setConfirmState({ open: false, payload: null });
+      setPreviewModal({ open: false, data: null, payload: null });
     } finally {
       setSubmitting(false);
     }
@@ -135,25 +161,31 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <HeaderBar config={config} mockMode={mockMode} />
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#1666C5] via-[#0F53A6] to-[#083878] relative overflow-x-hidden">
+      {/* Dekorasi latar belakang bernuansa biru modern */}
+      <div className="pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full bg-sky-400/15 blur-2xl" />
+      <div className="pointer-events-none fixed -bottom-28 -right-24 w-[28rem] h-[28rem] rounded-full bg-blue-950/35 blur-2xl" />
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+      <HeaderBar config={config} />
+
+      <main className="relative z-10 flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
         {configLoading ? (
-          <Card className="flex flex-col items-center justify-center py-14 text-slate-500 gap-3">
-            <Loader2 className="w-7 h-7 animate-spin text-uin-700" />
+          <Card className="flex flex-col items-center justify-center py-16 text-slate-500 gap-3 shadow-xl">
+            <Loader2 className="w-7 h-7 animate-spin text-[#0C4A8A]" />
             <p className="text-sm font-medium">Memuat konfigurasi layanan...</p>
           </Card>
         ) : configError ? (
-          <Card className="text-center py-12 space-y-2">
+          <Card className="text-center py-12 space-y-2 shadow-xl">
             <ShieldAlert className="w-10 h-10 text-rose-500 mx-auto" />
             <h2 className="text-lg font-bold text-slate-900">
               Layanan Sedang Tidak Tersedia
             </h2>
-            <p className="text-sm text-slate-600 max-w-md mx-auto">{configError}</p>
+            <p className="text-sm text-slate-600 max-w-md mx-auto">
+              {configError}
+            </p>
           </Card>
         ) : config && !config.system_enabled ? (
-          <Card className="text-center py-12 space-y-3">
+          <Card className="text-center py-12 space-y-3 shadow-xl">
             <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
               <ShieldAlert className="w-6 h-6" />
             </div>
@@ -176,7 +208,6 @@ export default function App() {
                   onLookup={handleLookup}
                   loading={lookupLoading}
                   errorMessage={lookupError}
-                  mockMode={mockMode}
                   maxLimit={config?.max_generate_limit || 3}
                 />
               )}
@@ -189,9 +220,8 @@ export default function App() {
                   quota={quota}
                   existingSubmission={existingSubmission}
                   onChangeAccount={handleChangeAccount}
-                  onOpenPreview={handleOpenPreview}
-                  onRequestSubmit={handleRequestSubmit}
-                  submitting={submitting}
+                  onRequestPreview={handleRequestPreview}
+                  previewLoading={previewLoading}
                   submitError={submitError}
                 />
               )}
@@ -202,12 +232,6 @@ export default function App() {
                   student={student}
                   result={submitResult}
                   onEditAgain={handleEditAgain}
-                  onOpenPreview={() =>
-                    handleOpenPreview(submitResult.submission, {
-                      nomor_surat: submitResult.nomor_surat,
-                      tanggal_surat: submitResult.tanggal_surat,
-                    })
-                  }
                   onResetHome={handleChangeAccount}
                 />
               )}
@@ -216,8 +240,8 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-slate-200/80 bg-white py-5 mt-8">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <footer className="relative z-10 border-t border-white/15 bg-[#072E62]/55 backdrop-blur-sm py-4 mt-8">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-blue-100/85">
           <p>
             &copy; 2026 Program PPG FITK UIN Syarif Hidayatullah Jakarta.
           </p>
@@ -225,7 +249,7 @@ export default function App() {
             Bantuan:{' '}
             <a
               href={`mailto:${config?.contact_helpdesk || 'fitk@apps.uinjkt.ac.id'}`}
-              className="font-medium text-uin-700 hover:underline"
+              className="font-semibold text-white hover:underline"
             >
               {config?.contact_helpdesk || 'fitk@apps.uinjkt.ac.id'}
             </a>
@@ -234,20 +258,16 @@ export default function App() {
       </footer>
 
       <LetterPreviewModal
-        isOpen={previewState.open}
-        onClose={() => setPreviewState({ open: false, data: null, existing: null })}
-        data={previewState.data}
-        existing={previewState.existing}
-        config={config}
-      />
-
-      <ConfirmSubmitModal
-        isOpen={confirmState.open}
-        onClose={() => !submitting && setConfirmState({ open: false, payload: null })}
-        onConfirm={handleConfirmSubmit}
-        payload={confirmState.payload}
+        isOpen={previewModal.open}
+        onClose={() =>
+          !submitting &&
+          setPreviewModal({ open: false, data: null, payload: null })
+        }
+        onConfirmGenerate={handleConfirmGenerate}
+        previewData={previewModal.data}
+        payload={previewModal.payload}
         quota={quota}
-        loading={submitting}
+        submitting={submitting}
       />
     </div>
   );

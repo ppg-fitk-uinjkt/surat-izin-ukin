@@ -1,17 +1,14 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, KeyRound, ArrowRight, Sparkles } from 'lucide-react';
-import { Card } from '../ui/Card';
+import { User, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { InputField } from '../ui/InputField';
 import { Button } from '../ui/Button';
 import { AlertBanner } from '../ui/AlertBanner';
-import { MOCK_STUDENTS } from '../../data/mockStudents';
 
 export function AccountLookupStep({
   onLookup,
   loading,
   errorMessage,
-  mockMode,
   maxLimit = 3,
 }) {
   const [accountNumber, setAccountNumber] = useState('');
@@ -30,98 +27,103 @@ export function AccountLookupStep({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -12 }}
+      exit={{ opacity: 0, y: -14 }}
       transition={{ duration: 0.25 }}
-      className="space-y-4"
     >
-      <Card>
-        <div className="max-w-xl">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-uin-50 text-uin-700 text-xs font-semibold mb-3 border border-uin-100">
-            <KeyRound className="w-3.5 h-3.5" />
-            Verifikasi Data Mahasiswa PPG
-          </span>
-          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Masukkan Nomor Akun Anda
-          </h2>
-          <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-            Sistem akan membaca data resmi Anda (Nama Lengkap, Bidang Studi, dan
-            Kelas) secara otomatis serta mengecek riwayat pembuatan surat (maksimal{' '}
-            <strong className="font-semibold text-slate-800">
-              {maxLimit} kali
-            </strong>{' '}
-            melalui fitur edit).
-          </p>
+      <div className="bg-white rounded-2xl shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 border border-white/20">
+        {/* Panel Kiri Biru (mengikuti tema desain referensi) */}
+        <div className="md:col-span-5 relative overflow-hidden bg-gradient-to-br from-[#1976D2] via-[#0F58A8] to-[#083A7A] p-7 sm:p-9 text-white flex flex-col justify-between">
+          {/* Dekorasi bulatan halus */}
+          <div className="pointer-events-none absolute -top-16 -left-14 w-56 h-56 rounded-full bg-white/10 blur-sm" />
+          <div className="pointer-events-none absolute -bottom-16 -right-12 w-52 h-52 rounded-full bg-gradient-to-tr from-[#072F63] to-[#2196F3]/40 opacity-85" />
+          <div className="pointer-events-none absolute bottom-10 left-6 w-24 h-24 rounded-full bg-gradient-to-tr from-[#0A3E82] to-[#42A5F5]/40 opacity-75" />
+
+          <div className="relative z-10 space-y-4">
+            <span className="inline-block px-3 py-1 rounded-xl bg-white/15 border border-white/20 text-[11px] font-semibold tracking-wider uppercase">
+              PPG Daljab 2026
+            </span>
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight uppercase">
+                Selamat Datang
+              </h2>
+              <p className="mt-1 text-sm font-medium text-blue-100">
+                Layanan Surat Permohonan Izin Mengajar UKIN
+              </p>
+            </div>
+            <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed">
+              Buat surat izin resmi berkop FITK UIN Syarif Hidayatullah Jakarta
+              secara instan dan terima file PDF langsung di email Anda.
+            </p>
+          </div>
+
+          <div className="relative z-10 mt-8 pt-5 border-t border-white/15 space-y-2.5 text-xs text-blue-50">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-sky-200 shrink-0" />
+              <span>Data studi terisi otomatis dari Nomor Akun</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-sky-200 shrink-0" />
+              <span>Pratinjau dokumen asli sebelum dikirim</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-sky-200 shrink-0" />
+              <span>Maksimal {maxLimit}x kesempatan buat &amp; edit surat</span>
+            </div>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <InputField
-            id="nomor_akun_lookup"
-            label="Nomor Akun / Nomor Pendaftaran PPG"
-            required
-            icon={Search}
-            placeholder="Contoh: 20286261180003"
-            value={accountNumber}
-            onChange={(e) => {
-              setAccountNumber(e.target.value);
-              if (validationError) setValidationError('');
-            }}
-            error={validationError}
-            helper="Gunakan Nomor Akun sesuai daftar peserta PPG Daljab 2026 FITK UIN Jakarta."
-            autoComplete="off"
-          />
+        {/* Panel Kanan Putih (Form Input Nomor Akun) */}
+        <div className="md:col-span-7 p-7 sm:p-10 flex flex-col justify-center bg-white relative overflow-hidden">
+          <div className="pointer-events-none hidden sm:block absolute -bottom-12 -right-12 w-32 h-32 rounded-full bg-gradient-to-tr from-[#0F58A8] to-[#42A5F5] opacity-90" />
 
-          <AnimatePresence>
-            {errorMessage && (
-              <AlertBanner variant="error" title="Data Tidak Ditemukan">
-                {errorMessage}
-              </AlertBanner>
-            )}
-          </AnimatePresence>
+          <div className="relative z-10 max-w-md w-full mx-auto">
+            <h3 className="text-2xl font-bold text-slate-900">
+              Cek Nomor Akun
+            </h3>
+            <p className="mt-1.5 text-sm text-slate-500">
+              Masukkan Nomor Akun / NIM PPG Anda untuk mulai membuat atau mengedit
+              surat izin UKIN.
+            </p>
 
-          <div className="pt-1 flex flex-col sm:flex-row sm:items-center gap-3">
-            <Button
-              type="submit"
-              size="lg"
-              loading={loading}
-              icon={ArrowRight}
-              className="w-full sm:w-auto"
-            >
-              Cek Data &amp; Lanjutkan
-            </Button>
+            <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+              <InputField
+                id="nomor_akun_lookup"
+                label="Nomor Akun"
+                required
+                icon={User}
+                placeholder="Masukkan Nomor Akun Anda"
+                value={accountNumber}
+                onChange={(e) => {
+                  setAccountNumber(e.target.value);
+                  if (validationError) setValidationError('');
+                }}
+                error={validationError}
+                autoComplete="off"
+              />
+
+              <AnimatePresence>
+                {errorMessage && (
+                  <AlertBanner variant="error" title="Data Tidak Ditemukan">
+                    {errorMessage}
+                  </AlertBanner>
+                )}
+              </AnimatePresence>
+
+              <Button
+                type="submit"
+                size="lg"
+                loading={loading}
+                icon={ArrowRight}
+                className="w-full"
+              >
+                Lanjutkan
+              </Button>
+            </form>
           </div>
-        </form>
-
-        {mockMode && (
-          <div className="mt-6 pt-5 border-t border-slate-100">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 mb-2.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span>Sampel Nomor Akun untuk Uji Coba Preview Localhost:</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {MOCK_STUDENTS.slice(0, 6).map((s) => (
-                <button
-                  key={s.nomor_akun}
-                  type="button"
-                  onClick={() => {
-                    setAccountNumber(s.nomor_akun);
-                    setValidationError('');
-                  }}
-                  className="text-left px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-uin-50 hover:border-uin-200 transition-colors text-xs"
-                >
-                  <span className="font-mono font-semibold text-slate-800 block">
-                    {s.nomor_akun}
-                  </span>
-                  <span className="text-[11px] text-slate-500">
-                    {s.nama_lengkap} &bull; {s.bidang_studi}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </Card>
+        </div>
+      </div>
     </motion.div>
   );
 }

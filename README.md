@@ -8,16 +8,16 @@ Aplikasi web form untuk mahasiswa **PPG Dalam Jabatan FITK UIN Syarif Hidayatull
 - **Konfigurasi 100% via Worksheet `Settings`**: Buka/tutup layanan, batas kuota, prefix nomor surat, ID template Google Docs, ID folder Drive, opsi panggilan, dan subjek email diatur langsung dari Google Sheets tanpa laman admin.
 - **Kirim Langsung ke Email + QR Code**: Surat PDF berkop resmi FITK UIN Jakarta + tanda tangan Kaprodi PPG + QR Code verifikasi langsung dikirimkan ke alamat email mahasiswa.
 
-## Menjalankan Preview Localhost
+## Menjalankan Aplikasi (Live Google Apps Script)
 
 1. Pastikan Node.js (v18+) sudah terpasang.
-2. Install dependencies & jalankan server development:
+2. Pastikan `.env.local` berisi `VITE_APPS_SCRIPT_URL` mengarah ke URL Web App Google Apps Script Anda.
+3. Install dependencies & jalankan server development:
    ```bash
    npm install
    npm run dev
    ```
-3. Buka URL localhost yang muncul (biasanya `http://localhost:5173`).
-4. Secara default `.env.local` mengaktifkan `VITE_USE_MOCK=true`, sehingga Anda dapat langsung menguji alur Lookup, Auto-fill, Live Preview, Edit/Overwrite 3x, dan Kunci Kuota menggunakan sampel Nomor Akun yang tampil di halaman awal.
+4. Buka URL localhost yang muncul (biasanya `http://localhost:5173`).
 
 ## Setup Backend (Otomatis 1x Klik via `Code.gs`)
 
@@ -36,7 +36,6 @@ Anda tidak perlu membuat sheet, kolom, folder Drive, ataupun `Settings` secara m
 6. Klik **Deploy → New deployment → Web app** (`Execute as: Me`, `Who has access: Anyone`).
 7. Salin URL Web App ke `.env.local`:
    ```env
-   VITE_USE_MOCK=false
    VITE_APPS_SCRIPT_URL=https://script.google.com/macros/s/.../exec
    ```
 

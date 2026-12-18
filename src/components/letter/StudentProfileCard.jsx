@@ -9,26 +9,33 @@ import {
   PencilLine,
   FilePlus2,
 } from 'lucide-react';
-import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
-export function StudentProfileCard({ student, quota, onChangeAccount }) {
+export function StudentProfileCard({
+  student,
+  displayName,
+  quota,
+  onChangeAccount,
+}) {
   const isLocked = quota.is_locked;
   const isEditMode = quota.used > 0 && !isLocked;
 
   const badgeTone = isLocked ? 'rose' : isEditMode ? 'amber' : 'emerald';
   const badgeIcon = isLocked ? Lock : isEditMode ? PencilLine : FilePlus2;
   const badgeLabel = isLocked
-    ? 'Kuota Habis (3/3)'
+    ? `Kuota Habis (${quota.used}/${quota.max})`
     : isEditMode
-      ? `Mode Edit & Timpa (${quota.used}/${quota.max})`
+      ? `Mode Edit (${quota.used}/${quota.max})`
       : `Buat Surat Baru (${quota.used}/${quota.max})`;
 
-  const progressPercent = Math.min(100, Math.round((quota.used / quota.max) * 100));
+  const progressPercent = Math.min(
+    100,
+    Math.round((quota.used / quota.max) * 100)
+  );
 
   return (
-    <Card padding="p-5 sm:p-6" className="bg-gradient-to-br from-white to-slate-50/70">
+    <div className="bg-white rounded-2xl shadow-lg border border-white/40 p-5 sm:p-6">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -41,7 +48,7 @@ export function StudentProfileCard({ student, quota, onChangeAccount }) {
             </span>
           </div>
           <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-            {student.nama_lengkap}
+            {displayName || student.nama_lengkap}
           </h2>
         </div>
 
@@ -57,8 +64,8 @@ export function StudentProfileCard({ student, quota, onChangeAccount }) {
       </div>
 
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200/80">
-          <Hash className="w-4 h-4 text-uin-600 shrink-0" />
+        <div className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+          <Hash className="w-4 h-4 text-[#0C4A8A] shrink-0" />
           <div className="min-w-0">
             <p className="text-[11px] text-slate-500">Nomor Akun / NIM</p>
             <p className="text-xs sm:text-sm font-mono font-semibold text-slate-800 truncate">
@@ -67,8 +74,8 @@ export function StudentProfileCard({ student, quota, onChangeAccount }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200/80">
-          <BookOpen className="w-4 h-4 text-uin-600 shrink-0" />
+        <div className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+          <BookOpen className="w-4 h-4 text-[#0C4A8A] shrink-0" />
           <div className="min-w-0">
             <p className="text-[11px] text-slate-500">Bidang Studi</p>
             <p className="text-xs sm:text-sm font-semibold text-slate-800 truncate">
@@ -77,8 +84,8 @@ export function StudentProfileCard({ student, quota, onChangeAccount }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200/80">
-          <Users className="w-4 h-4 text-uin-600 shrink-0" />
+        <div className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+          <Users className="w-4 h-4 text-[#0C4A8A] shrink-0" />
           <div className="min-w-0">
             <p className="text-[11px] text-slate-500">Kelas PPG</p>
             <p className="text-xs sm:text-sm font-semibold text-slate-800 truncate">
@@ -105,12 +112,12 @@ export function StudentProfileCard({ student, quota, onChangeAccount }) {
                 ? 'bg-rose-500'
                 : isEditMode
                   ? 'bg-amber-500'
-                  : 'bg-emerald-500'
+                  : 'bg-[#1565C0]'
             }`}
             style={{ width: `${progressPercent}%` }}
           />
         </div>
       </div>
-    </Card>
+    </div>
   );
 }

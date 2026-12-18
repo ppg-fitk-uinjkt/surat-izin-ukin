@@ -8,8 +8,7 @@ import {
   Clock,
   BookMarked,
   GraduationCap,
-  Eye,
-  Send,
+  FileCheck2,
   ExternalLink,
   Lock,
 } from 'lucide-react';
@@ -31,15 +30,15 @@ export function LetterFormStep({
   quota,
   existingSubmission,
   onChangeAccount,
-  onOpenPreview,
-  onRequestSubmit,
-  submitting,
+  onRequestPreview,
+  previewLoading,
   submitError,
 }) {
   const isLocked = quota.is_locked;
   const isEditMode = quota.used > 0 && !isLocked;
 
   const [form, setForm] = useState({
+    nama_lengkap: '',
     email: '',
     panggilan: '',
     nama_kepala_sekolah: '',
@@ -55,6 +54,8 @@ export function LetterFormStep({
 
   useEffect(() => {
     setForm({
+      nama_lengkap:
+        existingSubmission?.nama_lengkap || student?.nama_lengkap || '',
       email: existingSubmission?.email || '',
       panggilan: existingSubmission?.panggilan || '',
       nama_kepala_sekolah: existingSubmission?.nama_kepala_sekolah || '',
@@ -84,7 +85,7 @@ export function LetterFormStep({
 
   const buildPayload = () => ({
     nomor_akun: student.nomor_akun,
-    nama_lengkap: student.nama_lengkap,
+    nama_lengkap: form.nama_lengkap.trim(),
     bidang_studi: student.bidang_studi,
     kelas_ppg: student.kelas_ppg,
     email: form.email.trim(),
@@ -101,11 +102,14 @@ export function LetterFormStep({
 
   const validate = () => {
     const nextErrors = {};
+    if (!form.nama_lengkap.trim()) {
+      nextErrors.nama_lengkap = 'Nama lengkap wajib diisi.';
+    }
     if (!isValidEmail(form.email)) {
       nextErrors.email = 'Masukkan alamat email aktif yang valid.';
     }
     if (!form.panggilan) {
-      nextErrors.panggilan = 'Pilih sapaan/panggilan Kepala Sekolah.';
+      nextErrors.panggilan = 'Pilih panggilan Kepala Sekolah.';
     }
     if (!form.nama_kepala_sekolah.trim()) {
       nextErrors.nama_kepala_sekolah = 'Nama Kepala Sekolah wajib diisi.';
@@ -114,7 +118,7 @@ export function LetterFormStep({
       nextErrors.nama_sekolah = 'Nama Sekolah/Madrasah wajib diisi.';
     }
     if (!form.kelas_mengajar.trim()) {
-      nextErrors.kelas_mengajar = 'Kelas praktik mengajar wajib diisi.';
+      nextErrors.kelas_mengajar = 'Kelas mengajar wajib diisi.';
     }
     if (!form.mata_pelajaran.trim()) {
       nextErrors.mata_pelajaran = 'Mata pelajaran wajib diisi.';
@@ -138,11 +142,11 @@ export function LetterFormStep({
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmitClick = (e) => {
+  const handleGenerateClick = (e) => {
     e.preventDefault();
     if (isLocked) return;
     if (!validate()) return;
-    onRequestSubmit(buildPayload());
+    onRequestPreview(buildPayload());
   };
 
   return (
@@ -155,6 +159,7 @@ export function LetterFormStep({
     >
       <StudentProfileCard
         student={student}
+        displayName={form.nama_lengkap}
         quota={quota}
         onChangeAccount={onChangeAccount}
       />
@@ -162,50 +167,56 @@ export function LetterFormStep({
       {isLocked && (
         <AlertBanner variant="error" title="Kuota Generate Surat Telah Habis (3/3)">
           <p>
-            Nomor Akun <strong>{student.nomor_akun}</strong> sudah menggunakan seluruh
-            kesempatan generate/edit surat ({quota.max} kali). Pengubahan data dikunci,
-            namun Anda tetap dapat meninjau surat terakhir yang telah dibuat.
+            Nomor Akun <strong>{student.nomor_akun}</strong> telah menggunakan
+            seluruh kesempatan generate/edit surat ({quota.max} kali). Pengubahan
+            data dikunci, namun Anda tetap dapat membuka file PDF surat terakhir.
           </p>
         </AlertBanner>
       )}
 
       {isEditMode && (
-        <AlertBanner variant="warning" title="Mode Edit Surat (Menimpa Database)">
-          Data isian terakhir Anda sudah dimuat otomatis. Menyimpan perubahan akan{' '}
-          <strong>menimpa data sebelumnya</strong> pada database (tidak menambah
-          baris baru) dan mengirim ulang PDF surat terbaru ke email Anda.
+        <AlertBanner variant="warning" title="Mode Edit Surat">
+          Data isian terakhir Anda sudah dimuat otomatis. Saat Anda menyetujui
+          pratinjau dan mengirim ulang, data lama akan tertimpa dan PDF terbaru
+          dikirim ke email Anda.
         </AlertBanner>
       )}
 
-      <Card>
-        <form onSubmit={handleSubmitClick} className="space-y-7">
-          {/* Bagian 1: Identitas Otomatis dari Database (Read-Only) */}
+      <Card className="shadow-xl border-white/40">
+        <form onSubmit={handleGenerateClick} className="space-y-7">
+          {/* Bagian 1: Identitas Mahasiswa */}
           <section className="space-y-4">
             <div className="border-b border-slate-100 pb-2.5">
               <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                1. Data Mahasiswa di Surat (Otomatis)
+                1. Identitas Mahasiswa pada Surat
               </h3>
               <p className="text-xs text-slate-500">
-                Terisi otomatis dari database peserta PPG dan terkunci sesuai data resmi.
+                Periksa nama lengkap Anda. Anda dapat memperbaiki ejaan atau menambahkan gelar jika diperlukan.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <InputField
-                id="auto_nama_lengkap"
-                label="Nama Lengkap ({{Nama Lengkap}})"
-                value={student.nama_lengkap}
-                readOnly
+                id="nama_lengkap"
+                label="Nama Lengkap"
+                required
+                icon={UserRound}
+                placeholder="Masukkan nama lengkap beserta gelar"
+                value={form.nama_lengkap}
+                onChange={handleChange('nama_lengkap')}
+                error={errors.nama_lengkap}
+                disabled={isLocked}
+                helper="Dapat diubah sesuai penulisan resmi pada surat."
               />
               <InputField
                 id="auto_nomor_akun"
-                label="Nomor Pendaftaran/NIM ({{Nomor Akun}})"
+                label="Nomor Pendaftaran / NIM"
                 value={student.nomor_akun}
                 readOnly
               />
               <InputField
                 id="auto_bidang_studi"
-                label="Bidang Studi ({{Bidang Studi}})"
+                label="Bidang Studi"
                 value={student.bidang_studi}
                 readOnly
               />
@@ -218,14 +229,14 @@ export function LetterFormStep({
             </div>
           </section>
 
-          {/* Bagian 2: Pengiriman Email */}
+          {/* Bagian 2: Email & Tujuan Sekolah */}
           <section className="space-y-4">
             <div className="border-b border-slate-100 pb-2.5">
               <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                2. Email Tujuan Pengiriman Surat
+                2. Email Penerima &amp; Tujuan Surat
               </h3>
               <p className="text-xs text-slate-500">
-                File PDF surat resmi berkop &amp; QR Code akan langsung dikirim ke email ini.
+                File PDF surat resmi akan dikirim ke email di bawah ini dan ditujukan kepada pimpinan sekolah/madrasah.
               </p>
             </div>
 
@@ -240,29 +251,16 @@ export function LetterFormStep({
               onChange={handleChange('email')}
               error={errors.email}
               disabled={isLocked}
-              helper="Pastikan penulisan email benar agar surat langsung masuk ke kotak masuk Anda."
             />
-          </section>
-
-          {/* Bagian 3: Tujuan Surat (Sekolah / Madrasah) */}
-          <section className="space-y-4">
-            <div className="border-b border-slate-100 pb-2.5">
-              <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                3. Data Sekolah / Madrasah Tujuan
-              </h3>
-              <p className="text-xs text-slate-500">
-                Mengisi bagian tujuan surat: <em>Yth. Kepala {'{{Panggilan}}'} {'{{Nama Kepala Sekolah}}'}</em>.
-              </p>
-            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <SelectField
                 id="panggilan"
-                label="Panggilan ({{Panggilan}})"
+                label="Sapaan Kepala Sekolah"
                 required
                 icon={UserRound}
                 options={config?.panggilan_options || ['Bapak', 'Ibu']}
-                placeholder="Pilih panggilan"
+                placeholder="Pilih sapaan"
                 value={form.panggilan}
                 onChange={handleChange('panggilan')}
                 error={errors.panggilan}
@@ -271,7 +269,7 @@ export function LetterFormStep({
 
               <InputField
                 id="nama_kepala_sekolah"
-                label="Nama Kepala Sekolah ({{Nama Kepala Sekolah}})"
+                label="Nama Kepala Sekolah / Madrasah"
                 required
                 icon={UserRound}
                 placeholder="Contoh: Drs. H. Ahmad Fauzi, M.Pd"
@@ -285,7 +283,7 @@ export function LetterFormStep({
 
             <InputField
               id="nama_sekolah"
-              label="Nama Sekolah / Madrasah ({{Nama Sekolah}})"
+              label="Nama Sekolah / Madrasah"
               required
               icon={Building2}
               placeholder="Contoh: MAN 1 Tangerang Selatan / MI Al-Hidayah"
@@ -296,21 +294,21 @@ export function LetterFormStep({
             />
           </section>
 
-          {/* Bagian 4: Rincian Pelaksanaan Mengajar UKIN */}
+          {/* Bagian 3: Jadwal Pelaksanaan UKIN */}
           <section className="space-y-4">
             <div className="border-b border-slate-100 pb-2.5">
               <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                4. Rincian Praktik Mengajar &amp; Perekaman UKIN
+                3. Rincian Praktik Mengajar &amp; Perekaman UKIN
               </h3>
               <p className="text-xs text-slate-500">
-                Mengisi kolom Kelas/Mata Pelajaran dan Waktu Pelaksanaan pada surat.
+                Isi kelas, mata pelajaran, tanggal, dan jam pelaksanaan perekaman video pembelajaran.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <InputField
                 id="kelas_mengajar"
-                label="Kelas di Sekolah ({{Kelas}})"
+                label="Kelas yang Diajar"
                 required
                 icon={GraduationCap}
                 placeholder="Contoh: Kelas VIII A / Kelas 4 / Kelompok B"
@@ -322,7 +320,7 @@ export function LetterFormStep({
 
               <InputField
                 id="mata_pelajaran"
-                label="Mata Pelajaran ({{Mata Pelajaran}})"
+                label="Mata Pelajaran"
                 required
                 icon={BookMarked}
                 placeholder="Contoh: Akidah Akhlak"
@@ -346,8 +344,8 @@ export function LetterFormStep({
                 disabled={isLocked}
                 helper={
                   formattedHariTanggal
-                    ? `Format di surat: ${formattedHariTanggal}`
-                    : 'Otomatis menjadi format Hari, Tanggal Bulan Tahun'
+                    ? `Di surat: ${formattedHariTanggal}`
+                    : 'Format otomatis ke hari & tanggal Indonesia'
                 }
               />
 
@@ -378,34 +376,25 @@ export function LetterFormStep({
           </section>
 
           {submitError && (
-            <AlertBanner variant="error" title="Gagal Memproses Surat">
+            <AlertBanner variant="error" title="Terjadi Kesalahan">
               {submitError}
             </AlertBanner>
           )}
 
-          {/* Action Bar */}
-          <div className="pt-4 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button
-                variant="outline"
-                icon={Eye}
-                onClick={() => onOpenPreview(buildPayload(), existingSubmission)}
-              >
-                Pratinjau Surat
-              </Button>
-
-              {existingSubmission?.pdf_url &&
-                existingSubmission.pdf_url !== '#preview-pdf-lokal' && (
-                  <a
-                    href={existingSubmission.pdf_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-uin-700 bg-uin-50 hover:bg-uin-100 border border-uin-200 transition-colors"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                    <span>Buka PDF Terakhir</span>
-                  </a>
-                )}
+          {/* Action Bar: Hanya tombol Generate (Pratinjau muncul setelah klik Generate) */}
+          <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              {existingSubmission?.pdf_url && (
+                <a
+                  href={existingSubmission.pdf_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#0C4A8A] bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  <span>Lihat PDF Terakhir</span>
+                </a>
+              )}
             </div>
 
             {isLocked ? (
@@ -416,12 +405,13 @@ export function LetterFormStep({
               <Button
                 type="submit"
                 size="lg"
-                loading={submitting}
-                icon={Send}
+                loading={previewLoading}
+                icon={FileCheck2}
+                className="w-full sm:w-auto"
               >
-                {isEditMode
-                  ? `Simpan Edit & Kirim Ulang (${quota.used + 1}/${quota.max})`
-                  : `Generate & Kirim ke Email (1/${quota.max})`}
+                {previewLoading
+                  ? 'Menyiapkan Pratinjau Template...'
+                  : 'Generate Surat'}
               </Button>
             )}
           </div>

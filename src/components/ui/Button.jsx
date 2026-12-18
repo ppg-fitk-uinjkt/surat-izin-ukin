@@ -3,11 +3,11 @@ import { Loader2 } from 'lucide-react';
 
 const VARIANT_CLASSES = {
   primary:
-    'bg-uin-700 text-white hover:bg-uin-800 focus:ring-uin-500/30 shadow-sm disabled:bg-slate-300 disabled:text-slate-500',
+    'bg-[#0C4A8A] text-white hover:bg-[#093A6E] focus:ring-[#1565C0]/30 shadow-sm disabled:bg-slate-300 disabled:text-slate-500',
   secondary:
     'bg-slate-900 text-white hover:bg-slate-800 focus:ring-slate-500/30 shadow-sm disabled:bg-slate-300 disabled:text-slate-500',
   outline:
-    'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 hover:border-slate-400 focus:ring-uin-500/20 disabled:opacity-50',
+    'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 hover:border-[#0C4A8A]/50 focus:ring-[#1565C0]/15 disabled:opacity-50',
   ghost:
     'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:ring-slate-400/20 disabled:opacity-50',
 };
@@ -36,7 +36,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center font-medium transition-all duration-150 focus:outline-none focus:ring-4 disabled:cursor-not-allowed ${
+      className={`inline-flex items-center justify-center font-semibold transition-all duration-150 focus:outline-none focus:ring-4 disabled:cursor-not-allowed ${
         VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary
       } ${SIZE_CLASSES[size] || SIZE_CLASSES.md} ${className}`}
       {...props}

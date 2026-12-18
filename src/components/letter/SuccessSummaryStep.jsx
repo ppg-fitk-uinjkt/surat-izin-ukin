@@ -5,7 +5,6 @@ import {
   MailCheck,
   FileText,
   PencilLine,
-  Eye,
   ExternalLink,
   RotateCcw,
 } from 'lucide-react';
@@ -18,11 +17,9 @@ export function SuccessSummaryStep({
   student,
   result,
   onEditAgain,
-  onOpenPreview,
   onResetHome,
 }) {
   const { quota, nomor_surat_full, tanggal_surat, pdf_url, submission } = result;
-  const isMockPdf = !pdf_url || pdf_url === '#preview-pdf-lokal';
 
   return (
     <motion.div
@@ -30,9 +27,8 @@ export function SuccessSummaryStep({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -12 }}
       transition={{ duration: 0.25 }}
-      className="space-y-4"
     >
-      <Card>
+      <Card className="shadow-xl border-white/40">
         <div className="flex flex-col sm:flex-row sm:items-start gap-4">
           <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-7 h-7" />
@@ -52,7 +48,7 @@ export function SuccessSummaryStep({
             <p className="text-sm text-slate-600">
               File PDF surat resmi telah dikirimkan ke{' '}
               <strong className="text-slate-900">{submission?.email}</strong>.
-              Silakan cek kotak masuk atau folder spam email Anda.
+              Silakan periksa kotak masuk atau folder spam email Anda.
             </p>
           </div>
         </div>
@@ -73,7 +69,8 @@ export function SuccessSummaryStep({
           <div>
             <p className="text-slate-500 text-xs">Nama Mahasiswa</p>
             <p className="font-semibold text-slate-900 mt-0.5">
-              {student.nama_lengkap} ({student.nomor_akun})
+              {submission?.nama_lengkap || student.nama_lengkap} (
+              {student.nomor_akun})
             </p>
           </div>
           <div>
@@ -92,28 +89,24 @@ export function SuccessSummaryStep({
             </AlertBanner>
           ) : (
             <AlertBanner variant="info" title="Masih Tersedia Fitur Edit">
-              Jika terdapat kesalahan ketik pada surat, Anda masih memiliki{' '}
+              Jika ada perubahan jadwal atau data, Anda masih memiliki{' '}
               <strong>{quota.remaining} kesempatan edit</strong>. Perubahan akan
-              menimpa data lama dan mengirim PDF baru ke email Anda.
+              menimpa data lama dan mengirim PDF terbaru ke email Anda.
             </AlertBanner>
           )}
         </div>
 
         <div className="mt-6 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            {isMockPdf ? (
-              <Button variant="primary" icon={Eye} onClick={onOpenPreview}>
-                Lihat Pratinjau Surat
-              </Button>
-            ) : (
+            {pdf_url && (
               <a
                 href={pdf_url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-uin-700 text-white text-sm font-medium hover:bg-uin-800 transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0C4A8A] text-white text-sm font-semibold hover:bg-[#093A6E] transition-colors shadow-sm"
               >
                 <FileText className="w-4 h-4" />
-                <span>Unduh PDF di Drive</span>
+                <span>Buka / Unduh PDF di Drive</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             )}
