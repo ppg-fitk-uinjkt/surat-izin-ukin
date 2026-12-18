@@ -89,10 +89,10 @@ function setupAwalSistem() {
     ['system_enabled', 'TRUE', 'TRUE = form aktif dibuka, FALSE = form ditutup sementara'],
     ['closed_message', 'Layanan pengajuan surat izin mengajar UKIN saat ini sedang ditutup.', 'Pesan yang muncul di web saat system_enabled = FALSE'],
     ['max_generate_limit', '3', 'Maksimal generate/edit per Nomor Akun (1 buat + 2 edit timpa)'],
-    ['letter_number_prefix', 'B-404/F.1/PPG/KP.01.1/12/2026', 'Prefix tetap sebelum {{Nomor Surat}}'],
+    ['letter_number_prefix', 'B-404.', 'Prefix sebelum nomor urut surat (contoh hasil: B-404.001/F.1/PPG/KP.01.1/12/2026)'],
     ['letter_number_counter', '1', 'Counter nomor urut surat baru (bertambah otomatis)'],
-    ['letter_number_pad', '4', 'Jumlah digit padding nomor urut (contoh: 4 -> 0001)'],
-    ['letter_number_suffix', '', 'Akhiran opsional setelah nomor urut'],
+    ['letter_number_pad', '3', 'Jumlah digit padding nomor urut (contoh: 3 -> 001)'],
+    ['letter_number_suffix', '/F.1/PPG/KP.01.1/12/2026', 'Akhiran setelah nomor urut surat'],
     ['reuse_letter_number_on_edit', 'TRUE', 'TRUE = nomor surat lama tetap dipakai saat user edit'],
     ['main_folder_id', mainFolder.getId(), 'ID Folder utama UKIN PPG di Google Drive'],
     ['output_folder_id', outputFolder.getId(), 'ID Folder Drive tempat menyimpan PDF hasil generate'],
@@ -103,7 +103,7 @@ function setupAwalSistem() {
     ['email_cc', '', 'Opsional email CC (kosongkan jika tidak perlu)'],
     ['program_title', 'Program Pendidikan Profesi Guru (PPG) Dalam Jabatan', 'Nama program yang tampil di web'],
     ['batch_label', 'Batch 1 Tahun 2026', 'Label batch yang tampil di header web'],
-    ['contact_helpdesk', 'fitk@apps.uinjkt.ac.id', 'Email kontak bantuan di footer web'],
+    ['contact_helpdesk', 'fitk@apps.uinjkt.ac.id', 'Email kontak bantuan'],
     ['signer_name', 'Nur Luthfi Rizqa Herianingtyas, M.Pd', 'Nama penandatangan surat (Kaprodi PPG)'],
     ['signer_nip', '199404012020122019', 'NIP penandatangan surat'],
   ];
@@ -113,6 +113,9 @@ function setupAwalSistem() {
     output_folder_id: outputFolder.getId(),
     template_doc_id: templateDocId,
   });
+
+  // Migrasi otomatis format nomor surat lama jika masih pakai default awal
+  migrateLegacyLetterNumberSettings_(settingsSheet);
 
   masterSheet.setColumnWidths(1, 5, 180);
   masterSheet.setColumnWidth(1, 65);
@@ -127,10 +130,7 @@ function setupAwalSistem() {
     '2. Folder Utama Drive: ' + mainFolder.getUrl() + '\n' +
     '3. Folder Arsip PDF: ' + outputFolder.getUrl() + '\n' +
     '4. Template Surat Docs: https://docs.google.com/document/d/' + templateDocId + '/edit\n\n' +
-    'Langkah Anda berikutnya:\n' +
-    '- Pindahkan data mahasiswa Excel ke sheet Master_Mahasiswa (mulai baris 2).\n' +
-    '- (Opsional) Tambahkan gambar logo UIN & TTE/stempel ke Template Surat Docs di atas.\n' +
-    '- Deploy -> New deployment -> Web app.';
+    'Format Nomor Surat: B-404.001/F.1/PPG/KP.01.1/12/2026';
 
   Logger.log(summaryMsg);
   try {
@@ -245,7 +245,8 @@ function handleLookup_(nomorAkun) {
 }
 
 /**
- * Menghasilkan pratinjau asli langsung dari Template Google Docs (tidak memotong kuota).
+ * Menghasilkan pratinjau PDF asli langsung dari Template Google Docs (tidak memotong kuota
+ * dan tidak meninggalkan file sementara di Google Drive).
  */
 function handlePreview_(payload) {
   var settings = getSettingsMap_();
@@ -282,13 +283,12 @@ function handlePreview_(payload) {
   var finalNama = String(payload.nama_lengkap || '').trim() || student.nama_lengkap;
   var reuseNumber =
     String(settings.reuse_letter_number_on_edit || 'TRUE').toUpperCase() === 'TRUE';
-  var nomorSurat =
+  var seqNumber =
     existing && reuseNumber && existing.data.nomor_surat
-      ? String(existing.data.nomor_surat)
-      : peekNextLetterNumber_(settings);
+      ? normalizeSeqFromStored_(existing.data.nomor_surat, settings)
+      : peekNextSeqNumber_(settings);
 
-  var prefix = settings.letter_number_prefix || 'B-404/F.1/PPG/KP.01.1/12/2026';
-  var nomorSuratFull = prefix + ' ' + nomorSurat;
+  var nomorSuratFull = formatFullLetterNumber_(settings, seqNumber);
   var tanggalSurat = formatTanggalIndo_(new Date());
 
   var outputFolder = DriveApp.getFolderById(folderId);
@@ -299,58 +299,24 @@ function handlePreview_(payload) {
     student: student,
     namaLengkap: finalNama,
     payload: payload,
-    nomorSurat: nomorSurat,
+    seqNumber: seqNumber,
     nomorSuratFull: nomorSuratFull,
     tanggalSurat: tanggalSurat,
   });
 
-  // Utamakan ekspor HTML langsung dari Google Docs Template agar tampil bersih di iframe modal
-  try {
-    var exportUrl =
-      'https://www.googleapis.com/drive/v3/files/' +
-      copyFile.getId() +
-      '/export?mimeType=text/html';
-    var res = UrlFetchApp.fetch(exportUrl, {
-      headers: {
-        Authorization: 'Bearer ' + ScriptApp.getOAuthToken(),
-      },
-      muteHttpExceptions: true,
-    });
-
-    if (res.getResponseCode() === 200) {
-      var rawHtml = res.getContentText('UTF-8');
-      copyFile.setTrashed(true);
-
-      var wrappedHtml = wrapPreviewHtml_(rawHtml);
-      return jsonResponse_({
-        ok: true,
-        data: {
-          preview_mode: 'html',
-          html: wrappedHtml,
-          nomor_surat_full: nomorSuratFull,
-          tanggal_surat: tanggalSurat,
-          temp_file_id: '',
-        },
-      });
-    }
-  } catch (exportErr) {}
-
-  // Fallback jika export HTML tidak tersedia: buat PDF pratinjau sementara di Drive
-  var pdfBlob = copyFile
-    .getAs(MimeType.PDF)
-    .setName('PREVIEW_' + student.nomor_akun + '.pdf');
-  var tempPdfFile = outputFolder.createFile(pdfBlob);
-  tempPdfFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  // Render langsung ke PDF agar tata letak kop surat, margin, dan tanda tangan 100% presisi
+  var pdfBlob = copyFile.getAs(MimeType.PDF);
+  var pdfBase64 = Utilities.base64Encode(pdfBlob.getBytes());
   copyFile.setTrashed(true);
 
   return jsonResponse_({
     ok: true,
     data: {
-      preview_mode: 'pdf_url',
-      pdf_preview_url: 'https://drive.google.com/file/d/' + tempPdfFile.getId() + '/preview',
+      preview_mode: 'pdf_base64',
+      pdf_base64: pdfBase64,
       nomor_surat_full: nomorSuratFull,
       tanggal_surat: tanggalSurat,
-      temp_file_id: tempPdfFile.getId(),
+      temp_file_id: '',
     },
   });
 }
@@ -387,16 +353,14 @@ function handleSubmit_(payload) {
 
   var reuseNumber =
     String(settings.reuse_letter_number_on_edit || 'TRUE').toUpperCase() === 'TRUE';
-  var nomorSurat =
+  var seqNumber =
     existing && reuseNumber && existing.data.nomor_surat
-      ? String(existing.data.nomor_surat)
-      : allocateNextLetterNumber_(settings);
+      ? normalizeSeqFromStored_(existing.data.nomor_surat, settings)
+      : allocateNextSeqNumber_(settings);
 
-  var prefix = settings.letter_number_prefix || 'B-404/F.1/PPG/KP.01.1/12/2026';
-  var nomorSuratFull = prefix + ' ' + nomorSurat;
+  var nomorSuratFull = formatFullLetterNumber_(settings, seqNumber);
   var tanggalSurat = formatTanggalIndo_(new Date());
 
-  // Bersihkan file pratinjau sementara jika sebelumnya menggunakan mode fallback PDF
   if (payload.temp_preview_file_id) {
     try {
       DriveApp.getFileById(String(payload.temp_preview_file_id)).setTrashed(true);
@@ -408,11 +372,13 @@ function handleSubmit_(payload) {
     student: student,
     namaLengkap: finalNama,
     payload: payload,
-    nomorSurat: nomorSurat,
+    seqNumber: seqNumber,
     nomorSuratFull: nomorSuratFull,
     tanggalSurat: tanggalSurat,
     oldDriveFileId: existing ? existing.data.drive_file_id : '',
   });
+
+  var nextUsed = currentUsed + 1;
 
   var emailStatus = sendLetterEmail_({
     settings: settings,
@@ -423,9 +389,10 @@ function handleSubmit_(payload) {
     tanggalSurat: tanggalSurat,
     pdfBlob: pdfResult.pdfBlob,
     pdfUrl: pdfResult.pdfUrl,
+    usedCount: nextUsed,
+    maxLimit: maxLimit,
   });
 
-  var nextUsed = currentUsed + 1;
   var nowIso = new Date().toISOString();
   var createdAt = existing ? existing.data.created_at || nowIso : nowIso;
 
@@ -435,7 +402,7 @@ function handleSubmit_(payload) {
     bidang_studi: student.bidang_studi,
     kelas_ppg: student.kelas_ppg,
     email: String(payload.email || '').trim(),
-    nomor_surat: nomorSurat,
+    nomor_surat: seqNumber,
     tanggal_surat: tanggalSurat,
     panggilan: String(payload.panggilan || '').trim(),
     nama_kepala_sekolah: String(payload.nama_kepala_sekolah || '').trim(),
@@ -458,7 +425,6 @@ function handleSubmit_(payload) {
     return rowObject[key];
   });
 
-  // Mekanisme TIMPA (Overwrite) jika baris sudah ada, atau tambah 1 baris jika baru
   if (existing) {
     subSheet
       .getRange(existing.rowIndex, 1, 1, rowValues.length)
@@ -472,7 +438,7 @@ function handleSubmit_(payload) {
     message: 'Surat berhasil digenerate dan dikirim ke email ' + rowObject.email,
     data: {
       nomor_surat_full: nomorSuratFull,
-      nomor_surat: nomorSurat,
+      nomor_surat: seqNumber,
       tanggal_surat: tanggalSurat,
       pdf_url: pdfResult.pdfUrl,
       email_status: emailStatus,
@@ -497,8 +463,22 @@ function fillTemplateDocument_(docId, opts) {
   var student = opts.student;
   var payload = opts.payload;
 
+  // Tangani sekaligus format template lama (B-404/F.1/... {{Nomor Surat}}) maupun format baru (B-404.{{Nomor Surat}}/...)
+  body.replaceText(
+    escapeRegex_('B-404/F.1/PPG/KP.01.1/12/2026 {{Nomor Surat}}'),
+    opts.nomorSuratFull
+  );
+  body.replaceText(
+    escapeRegex_('B-404/F.1/PPG/KP.01.1/12/2026{{Nomor Surat}}'),
+    opts.nomorSuratFull
+  );
+  body.replaceText(
+    escapeRegex_('B-404.{{Nomor Surat}}/F.1/PPG/KP.01.1/12/2026'),
+    opts.nomorSuratFull
+  );
+
   var replacements = {
-    '{{Nomor Surat}}': opts.nomorSurat,
+    '{{Nomor Surat}}': opts.seqNumber,
     '{{Tanggal Surat}}': opts.tanggalSurat,
     '{{Panggilan}}': payload.panggilan || '',
     '{{Nama Kepala Sekolah}}': payload.nama_kepala_sekolah || '',
@@ -595,17 +575,13 @@ function insertQrCodeImage_(body, tag, qrText) {
   textEl.setText('[Terverifikasi: ' + qrText + ']');
 }
 
-function wrapPreviewHtml_(rawHtml) {
-  var customStyle =
-    '<style>' +
-    'html, body { background: #e2e8f0 !important; margin: 0; padding: 16px; }' +
-    'body > div, body > table, .doc-content { max-width: 794px !important; margin: 0 auto !important; background: #ffffff !important; padding: 36px 44px !important; box-shadow: 0 4px 18px rgba(15, 23, 42, 0.12); border-radius: 8px; }' +
-    '@media (max-width: 640px) { html, body { padding: 8px; } body > div, .doc-content { padding: 18px 16px !important; } }' +
-    '</style>';
-  if (rawHtml.indexOf('</head>') !== -1) {
-    return rawHtml.replace('</head>', customStyle + '</head>');
-  }
-  return customStyle + rawHtml;
+function escapeHtml_(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function sendLetterEmail_(opts) {
@@ -613,6 +589,9 @@ function sendLetterEmail_(opts) {
   var student = opts.student;
   var namaLengkap = opts.namaLengkap || student.nama_lengkap;
   var payload = opts.payload;
+  var usedCount = opts.usedCount || 1;
+  var maxLimit = opts.maxLimit || 3;
+  var remaining = Math.max(0, maxLimit - usedCount);
 
   var subjectTemplate =
     settings.email_subject_template ||
@@ -621,21 +600,78 @@ function sendLetterEmail_(opts) {
     .replace('{{Nama Lengkap}}', namaLengkap)
     .replace('{{Nomor Akun}}', student.nomor_akun);
 
+  var batchLabel = settings.batch_label || 'Batch 1 Tahun 2026';
+  var programTitle = settings.program_title || 'PPG Dalam Jabatan';
+  var sekolahTujuan = (payload.panggilan ? payload.panggilan + ' ' : '') + (payload.nama_kepala_sekolah || '');
+  var waktuPelaksanaan =
+    (payload.hari_tanggal_pelaksanaan || '') +
+    ' (' + (payload.pukul_mulai || '') + ' - ' + (payload.pukul_selesai || '') + ' WIB)';
+
   var htmlBody =
-    '<div style="font-family: Arial, sans-serif; color: #1e293b; line-height: 1.6;">' +
-    '<h3 style="color: #0b4a7d; margin-bottom: 8px;">Surat Permohonan Izin Mengajar &amp; Perekaman UKIN PPG</h3>' +
-    '<p>Assalamu\'alaikum warahmatullahi wabarakatuh,</p>' +
-    '<p>Berikut terlampir surat resmi permohonan izin mengajar dan perekaman video pembelajaran Uji Kinerja (UKIN) PPG Dalam Jabatan Tahun 2026 FITK UIN Syarif Hidayatullah Jakarta:</p>' +
-    '<table style="border-collapse: collapse; margin: 12px 0; font-size: 14px;">' +
-    '<tr><td style="padding: 4px 12px 4px 0; color: #64748b;">Nomor Surat</td><td><strong>' + opts.nomorSuratFull + '</strong></td></tr>' +
-    '<tr><td style="padding: 4px 12px 4px 0; color: #64748b;">Nama Mahasiswa</td><td>' + namaLengkap + '</td></tr>' +
-    '<tr><td style="padding: 4px 12px 4px 0; color: #64748b;">Nomor Akun / NIM</td><td>' + student.nomor_akun + '</td></tr>' +
-    '<tr><td style="padding: 4px 12px 4px 0; color: #64748b;">Sekolah Tujuan</td><td>' + (payload.nama_sekolah || '') + '</td></tr>' +
-    '<tr><td style="padding: 4px 12px 4px 0; color: #64748b;">Waktu Pelaksanaan</td><td>' + (payload.hari_tanggal_pelaksanaan || '') + ' (' + (payload.pukul_mulai || '') + ' - ' + (payload.pukul_selesai || '') + ' WIB)</td></tr>' +
+    '<!DOCTYPE html>' +
+    '<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>' +
+    '<body style="margin:0; padding:0; background-color:#eaf2fc; font-family:\'Segoe UI\', Roboto, Helvetica, Arial, sans-serif; color:#1e293b;">' +
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eaf2fc; padding:28px 12px;">' +
+    '<tr><td align="center">' +
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px; background-color:#ffffff; border-radius:16px; overflow:hidden; border:1px solid #d5e3f6; box-shadow:0 10px 28px rgba(12, 74, 138, 0.12);">' +
+
+    // Header Biru Sesuai Tema Web
+    '<tr><td style="background-color:#0C4A8A; background-image:linear-gradient(135deg, #1666C5 0%, #0C4A8A 60%, #083878 100%); padding:28px 28px 24px 28px; color:#ffffff;">' +
+    '<div style="display:inline-block; background-color:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.28); border-radius:8px; padding:4px 10px; font-size:11px; font-weight:700; letter-spacing:0.6px; text-transform:uppercase; color:#ffffff; margin-bottom:10px;">' +
+    escapeHtml_(batchLabel) +
+    '</div>' +
+    '<h1 style="margin:0; font-size:20px; line-height:1.3; font-weight:700; color:#ffffff;">Surat Permohonan Izin Mengajar UKIN PPG</h1>' +
+    '<p style="margin:6px 0 0 0; font-size:13px; color:#dbeafe;">Fakultas Ilmu Tarbiyah dan Keguruan &bull; UIN Syarif Hidayatullah Jakarta</p>' +
+    '</td></tr>' +
+
+    // Body Utama
+    '<tr><td style="padding:26px 28px 24px 28px;">' +
+    '<p style="margin:0 0 12px 0; font-size:14px; font-style:italic; color:#334155;">Assalamu\'alaikum warahmatullahi wabarakatuh,</p>' +
+    '<p style="margin:0 0 18px 0; font-size:14px; line-height:1.65; color:#334155;">' +
+    'Surat resmi permohonan izin mengajar dan perekaman video pembelajaran <strong>Uji Kinerja (UKIN) ' + escapeHtml_(programTitle) + '</strong> Anda telah berhasil digenerate. File PDF resmi terlampir langsung pada email ini.' +
+    '</p>' +
+
+    // Kartu Ringkasan Data Surat
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f8fe; border:1px solid #d7e6f9; border-radius:12px; margin-bottom:20px;">' +
+    '<tr><td style="padding:16px 18px;">' +
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="font-size:13px; line-height:1.55;">' +
+    '<tr><td width="38%" style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Nomor Surat</td><td style="padding:5px 0; color:#0C4A8A; font-weight:700;">' + escapeHtml_(opts.nomorSuratFull) + '</td></tr>' +
+    '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Tanggal Terbit</td><td style="padding:5px 0; color:#0f172a; font-weight:600;">' + escapeHtml_(opts.tanggalSurat) + '</td></tr>' +
+    '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Nama Mahasiswa</td><td style="padding:5px 0; color:#0f172a; font-weight:600;">' + escapeHtml_(namaLengkap) + '</td></tr>' +
+    '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Nomor Akun / NIM</td><td style="padding:5px 0; color:#0f172a;">' + escapeHtml_(student.nomor_akun) + '</td></tr>' +
+    '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Bidang Studi</td><td style="padding:5px 0; color:#0f172a;">' + escapeHtml_(student.bidang_studi) + '</td></tr>' +
+    '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Tujuan Kepala Sekolah</td><td style="padding:5px 0; color:#0f172a;">' + escapeHtml_(sekolahTujuan) + '</td></tr>' +
+    '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Sekolah / Madrasah</td><td style="padding:5px 0; color:#0f172a; font-weight:600;">' + escapeHtml_(payload.nama_sekolah || '') + '</td></tr>' +
+    '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Kelas / Mapel</td><td style="padding:5px 0; color:#0f172a;">' + escapeHtml_((payload.kelas_mengajar || '') + ' / ' + (payload.mata_pelajaran || '')) + '</td></tr>' +
+    '<tr><td style="padding:5px 8px 5px 0; color:#64748b; vertical-align:top;">Waktu Pelaksanaan</td><td style="padding:5px 0; color:#0f172a;">' + escapeHtml_(waktuPelaksanaan) + '</td></tr>' +
     '</table>' +
-    '<p>Anda juga dapat mengunduh arsip PDF melalui tautan berikut: <a href="' + opts.pdfUrl + '">Buka File PDF di Google Drive</a>.</p>' +
-    '<p style="font-size: 12px; color: #64748b; margin-top: 20px;">Wassalamu\'alaikum warahmatullahi wabarakatuh.<br/>Program PPG FITK UIN Syarif Hidayatullah Jakarta</p>' +
-    '</div>';
+    '</td></tr></table>' +
+
+    // Tombol CTA
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:20px;">' +
+    '<tr><td align="center">' +
+    '<a href="' + escapeHtml_(opts.pdfUrl) + '" target="_blank" style="display:inline-block; background-color:#0C4A8A; color:#ffffff; text-decoration:none; font-size:14px; font-weight:600; padding:12px 24px; border-radius:10px;">Buka &amp; Unduh PDF Surat di Drive</a>' +
+    '</td></tr></table>' +
+
+    // Info Kuota
+    '<div style="background-color:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px 14px; font-size:12px; line-height:1.55; color:#92400e;">' +
+    '<strong>Status Kuota Surat:</strong> Penggunaan ke-<strong>' + usedCount + '</strong> dari maksimal <strong>' + maxLimit + '</strong> kesempatan. ' +
+    (remaining > 0
+      ? 'Anda masih memiliki <strong>' + remaining + ' kesempatan edit</strong> melalui halaman web dengan memasukkan Nomor Akun Anda.'
+      : 'Kuota pembuatan/edit surat (3/3) telah tercapai.') +
+    '</div>' +
+
+    '<p style="margin:18px 0 0 0; font-size:13px; font-style:italic; color:#475569;">Wassalamu\'alaikum warahmatullahi wabarakatuh.</p>' +
+    '</td></tr>' +
+
+    // Footer Bersih Sesuai Tema
+    '<tr><td style="background-color:#f8fafc; border-top:1px solid #e2e8f0; padding:16px 28px; text-align:center; font-size:12px; color:#64748b;">' +
+    '&copy; 2026 Program PPG FITK UIN Syarif Hidayatullah Jakarta.' +
+    '</td></tr>' +
+
+    '</table>' +
+    '</td></tr></table>' +
+    '</body></html>';
 
   var emailOptions = {
     to: String(payload.email || '').trim(),
@@ -749,6 +785,23 @@ function upsertMissingSettings_(sheet, defaultRows, forceIdsMap) {
   });
 }
 
+function migrateLegacyLetterNumberSettings_(settingsSheet) {
+  var rows = settingsSheet.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    var key = String(rows[i][0] || '').trim();
+    var val = String(rows[i][1] || '').trim();
+    if (key === 'letter_number_prefix' && val === 'B-404/F.1/PPG/KP.01.1/12/2026') {
+      settingsSheet.getRange(i + 1, 2).setValue('B-404.');
+    }
+    if (key === 'letter_number_suffix' && val === '') {
+      settingsSheet.getRange(i + 1, 2).setValue('/F.1/PPG/KP.01.1/12/2026');
+    }
+    if (key === 'letter_number_pad' && val === '4') {
+      settingsSheet.getRange(i + 1, 2).setValue('3');
+    }
+  }
+}
+
 function getSpreadsheetParentFolder_(ss) {
   try {
     var ssFile = DriveApp.getFileById(ss.getId());
@@ -822,7 +875,7 @@ function resolveOrCreateTemplateDoc_(existingId, docTitle, parentFolder) {
   body.appendHorizontalRule();
 
   var pNo = body.appendParagraph(
-    'Nomor\t: B-404/F.1/PPG/KP.01.1/12/2026 {{Nomor Surat}}\tTangerang Selatan, {{Tanggal Surat}}'
+    'Nomor\t: B-404.{{Nomor Surat}}/F.1/PPG/KP.01.1/12/2026\tTangerang Selatan, {{Tanggal Surat}}'
   );
   pNo.editAsText().setFontFamily(fontFamily).setFontSize(11);
 
@@ -911,7 +964,7 @@ function resolveOrCreateTemplateDoc_(existingId, docTitle, parentFolder) {
 }
 
 // ============================================================================
-// HELPER QUERY DATA & FORMATTING
+// HELPER QUERY DATA & FORMATTING NOMOR SURAT
 // ============================================================================
 
 function getSettingsMap_() {
@@ -941,8 +994,6 @@ function buildPublicConfig_(settings) {
     system_enabled: String(settings.system_enabled || 'TRUE').toUpperCase() === 'TRUE',
     closed_message: settings.closed_message || '',
     max_generate_limit: Number(settings.max_generate_limit || 3),
-    letter_number_prefix:
-      settings.letter_number_prefix || 'B-404/F.1/PPG/KP.01.1/12/2026',
     panggilan_options: panggilanList,
     program_title: settings.program_title || 'PPG Dalam Jabatan',
     batch_label: settings.batch_label || 'Batch 1 Tahun 2026',
@@ -952,23 +1003,58 @@ function buildPublicConfig_(settings) {
   };
 }
 
-function peekNextLetterNumber_(settings) {
-  var current = Number(settings.letter_number_counter || 1);
-  var pad = Number(settings.letter_number_pad || 4);
-  var suffix = settings.letter_number_suffix || '';
-  var padded = String(current);
+function getEffectivePad_(settings) {
+  // Jika masih memakai prefix lama dan pad 4, otomatis gunakan 3 digit (001)
+  if (
+    settings.letter_number_prefix === 'B-404/F.1/PPG/KP.01.1/12/2026' &&
+    String(settings.letter_number_pad || '') === '4'
+  ) {
+    return 3;
+  }
+  return Number(settings.letter_number_pad || 3);
+}
+
+function padNumber_(num, pad) {
+  var padded = String(Number(num || 1));
   while (padded.length < pad) {
     padded = '0' + padded;
   }
-  return padded + suffix;
+  return padded;
 }
 
-function allocateNextLetterNumber_(settings) {
+function normalizeSeqFromStored_(storedSeq, settings) {
+  var pad = getEffectivePad_(settings);
+  var num = parseInt(String(storedSeq || '1'), 10);
+  if (isNaN(num) || num < 1) num = 1;
+  return padNumber_(num, pad);
+}
+
+function formatFullLetterNumber_(settings, seqNumber) {
+  var prefix = settings.letter_number_prefix || 'B-404.';
+  var suffix = settings.letter_number_suffix || '';
+
+  // Dukungan otomatis bila Settings masih memakai format lama sebelum migrasi
+  if (prefix === 'B-404/F.1/PPG/KP.01.1/12/2026') {
+    prefix = 'B-404.';
+    suffix = '/F.1/PPG/KP.01.1/12/2026';
+  } else if (prefix === 'B-404.' && !suffix) {
+    suffix = '/F.1/PPG/KP.01.1/12/2026';
+  }
+
+  return prefix + seqNumber + suffix;
+}
+
+function peekNextSeqNumber_(settings) {
+  var current = Number(settings.letter_number_counter || 1);
+  var pad = getEffectivePad_(settings);
+  return padNumber_(current, pad);
+}
+
+function allocateNextSeqNumber_(settings) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(SHEET_SETTINGS);
   var current = Number(settings.letter_number_counter || 1);
-  var pad = Number(settings.letter_number_pad || 4);
-  var suffix = settings.letter_number_suffix || '';
+  var pad = getEffectivePad_(settings);
 
   if (sheet) {
     var rows = sheet.getDataRange().getValues();
@@ -980,11 +1066,7 @@ function allocateNextLetterNumber_(settings) {
     }
   }
 
-  var padded = String(current);
-  while (padded.length < pad) {
-    padded = '0' + padded;
-  }
-  return padded + suffix;
+  return padNumber_(current, pad);
 }
 
 function findMasterStudent_(nomorAkun) {

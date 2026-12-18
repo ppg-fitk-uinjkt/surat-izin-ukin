@@ -241,18 +241,9 @@ export default function App() {
       </main>
 
       <footer className="relative z-10 border-t border-white/15 bg-[#072E62]/55 backdrop-blur-sm py-4 mt-8">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-blue-100/85">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex items-center justify-center text-xs text-blue-100/85 text-center">
           <p>
             &copy; 2026 Program PPG FITK UIN Syarif Hidayatullah Jakarta.
-          </p>
-          <p>
-            Bantuan:{' '}
-            <a
-              href={`mailto:${config?.contact_helpdesk || 'fitk@apps.uinjkt.ac.id'}`}
-              className="font-semibold text-white hover:underline"
-            >
-              {config?.contact_helpdesk || 'fitk@apps.uinjkt.ac.id'}
-            </a>
           </p>
         </div>
       </footer>
