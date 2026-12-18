@@ -1,13 +1,17 @@
 import React from 'react';
-import { GraduationCap, MailCheck } from 'lucide-react';
+import { MailCheck } from 'lucide-react';
 
 export function HeaderBar({ config }) {
   return (
     <header className="w-full border-b border-white/15 bg-[#083873]/55 backdrop-blur-md sticky top-0 z-30">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white text-[#0C4A8A] flex items-center justify-center shadow-sm shrink-0">
-            <GraduationCap className="w-5 h-5" />
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-3.5">
+          <div className="bg-white px-3 py-1.5 rounded-xl shadow-sm shrink-0 flex items-center justify-center">
+            <img
+              src="/logo-institusi.png"
+              alt="Logo Kemenag, UIN Jakarta, dan FITK"
+              className="h-9 sm:h-10 w-auto object-contain block"
+            />
           </div>
           <div>
             <h1 className="text-sm sm:text-base font-bold text-white tracking-tight">
