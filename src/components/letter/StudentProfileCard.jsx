@@ -26,7 +26,7 @@ export function StudentProfileCard({
   const badgeLabel = isLocked
     ? `Kuota Habis (${quota.used}/${quota.max})`
     : isEditMode
-      ? `Mode Edit (${quota.used}/${quota.max})`
+      ? `Buat Perbaikan (${quota.used}/${quota.max})`
       : `Buat Surat Baru (${quota.used}/${quota.max})`;
 
   const progressPercent = Math.min(

@@ -89,16 +89,16 @@ function setupAwalSistem() {
   var defaultSettings = [
     ['system_enabled', 'TRUE', 'TRUE = form aktif dibuka, FALSE = form ditutup sementara'],
     ['closed_message', 'Layanan pengajuan surat izin mengajar UKIN saat ini sedang ditutup.', 'Pesan yang muncul di web saat system_enabled = FALSE'],
-    ['max_generate_limit', '3', 'Maksimal generate/edit per Nomor Akun (1 buat + 2 edit timpa)'],
+    ['max_generate_limit', '3', 'Maksimal generate surat per Nomor Akun (maksimal 3 baris & 3 nomor surat berbeda)'],
     ['letter_number_prefix', 'B-404.', 'Prefix sebelum nomor urut surat (contoh hasil: B-404.001/F.1/PPG/KP.01.1/12/2026)'],
     ['letter_number_counter', '1', 'Counter nomor urut surat baru (bertambah otomatis)'],
     ['letter_number_pad', '3', 'Jumlah digit padding nomor urut (contoh: 3 -> 001)'],
     ['letter_number_suffix', '/F.1/PPG/KP.01.1/12/2026', 'Akhiran setelah nomor urut surat'],
-    ['reuse_letter_number_on_edit', 'TRUE', 'TRUE = nomor surat lama tetap dipakai saat user edit'],
+    ['reuse_letter_number_on_edit', 'FALSE', 'FALSE = setiap perbaikan membuat baris baru & nomor surat baru'],
     ['main_folder_id', mainFolder.getId(), 'ID Folder utama UKIN PPG di Google Drive'],
     ['output_folder_id', outputFolder.getId(), 'ID Folder Drive tempat menyimpan PDF hasil generate'],
     ['template_doc_id', templateDocId, 'ID Google Docs template surat resmi (berisi tag {{...}})'],
-    ['overwrite_drive_file', 'TRUE', 'TRUE = file PDF lama dipindah ke Trash saat user edit'],
+    ['overwrite_drive_file', 'FALSE', 'FALSE = seluruh PDF perbaikan tetap disimpan dengan nama file sama'],
     ['panggilan_options', 'Bapak,Ibu', 'Daftar opsi dropdown {{Panggilan}} dipisah koma'],
     ['jenis_sekolah_options', 'Sekolah,Madrasah', 'Daftar opsi dropdown {{Jenis Sekolah}} dipisah koma'],
     ['email_subject_template', '[FITK UIN Jakarta] Surat Permohonan Izin Mengajar UKIN PPG - {{Nama Lengkap}}', 'Template subjek email terkirim'],
@@ -184,7 +184,8 @@ function doGet(e) {
 
     if (action === 'verify') {
       var verifyAkun = (e && e.parameter && e.parameter.nomor_akun) || '';
-      return handleVerify_(verifyAkun);
+      var verifyNo = (e && e.parameter && e.parameter.no) || '';
+      return handleVerify_(verifyAkun, verifyNo);
     }
 
     return jsonResponse_({ ok: false, message: 'Action GET tidak dikenal.' });
@@ -234,8 +235,8 @@ function handleLookup_(nomorAkun) {
     });
   }
 
-  var existing = findSubmissionRow_(cleanAccount);
-  var used = existing ? Number(existing.data.jumlah_generate || 0) : 0;
+  var matching = findSubmissionsByAccount_(cleanAccount);
+  var used = matching.count;
 
   return jsonResponse_({
     ok: true,
@@ -247,27 +248,40 @@ function handleLookup_(nomorAkun) {
         remaining: Math.max(0, maxLimit - used),
         is_locked: used >= maxLimit,
       },
-      submission: existing ? existing.data : null,
+      submission: matching.latest ? matching.latest.data : null,
     },
   });
 }
 
-function handleVerify_(nomorAkun) {
+function handleVerify_(nomorAkun, nomorSuratParam) {
   var cleanAccount = String(nomorAkun || '').trim();
   if (!cleanAccount) {
     return jsonResponse_({ ok: false, message: 'Parameter verifikasi tidak valid.' });
   }
 
   var settings = getSettingsMap_();
-  var existing = findSubmissionRow_(cleanAccount);
-  if (!existing || Number(existing.data.jumlah_generate || 0) < 1) {
+  var matching = findSubmissionsByAccount_(cleanAccount);
+  if (matching.count < 1) {
     return jsonResponse_({
       ok: false,
       message: 'Dokumen tidak ditemukan atau belum pernah diterbitkan secara resmi.',
     });
   }
 
-  var sub = existing.data;
+  var selected = matching.latest;
+  var cleanNo = String(nomorSuratParam || '').trim();
+  if (cleanNo) {
+    var targetSeq = normalizeSeqFromStored_(cleanNo, settings);
+    for (var i = matching.rows.length - 1; i >= 0; i--) {
+      var rowSeq = normalizeSeqFromStored_(matching.rows[i].data.nomor_surat, settings);
+      if (rowSeq === targetSeq || String(matching.rows[i].data.nomor_surat).trim() === cleanNo) {
+        selected = matching.rows[i];
+        break;
+      }
+    }
+  }
+
+  var sub = selected.data;
   var seqNumber = normalizeSeqFromStored_(sub.nomor_surat, settings);
   var nomorSuratFull = formatFullLetterNumber_(settings, seqNumber);
 
@@ -318,12 +332,12 @@ function handlePreview_(payload) {
   }
 
   var maxLimit = Number(settings.max_generate_limit || 3);
-  var existing = findSubmissionRow_(cleanAccount);
-  var currentUsed = existing ? Number(existing.data.jumlah_generate || 0) : 0;
+  var matching = findSubmissionsByAccount_(cleanAccount);
+  var currentUsed = matching.count;
   if (currentUsed >= maxLimit) {
     return jsonResponse_({
       ok: false,
-      message: 'Batas maksimal pembuatan/edit surat (' + maxLimit + ' kali) telah tercapai.',
+      message: 'Batas maksimal pembuatan surat (' + maxLimit + ' kali) telah tercapai.',
     });
   }
 
@@ -334,12 +348,7 @@ function handlePreview_(payload) {
   }
 
   var finalNama = String(payload.nama_lengkap || '').trim() || student.nama_lengkap;
-  var reuseNumber =
-    String(settings.reuse_letter_number_on_edit || 'TRUE').toUpperCase() === 'TRUE';
-  var seqNumber =
-    existing && reuseNumber && existing.data.nomor_surat
-      ? normalizeSeqFromStored_(existing.data.nomor_surat, settings)
-      : peekNextSeqNumber_(settings);
+  var seqNumber = peekNextSeqNumber_(settings);
 
   var nomorSuratFull = formatFullLetterNumber_(settings, seqNumber);
   var tanggalSurat = formatTanggalIndo_(new Date());
@@ -395,22 +404,18 @@ function handleSubmit_(payload) {
   var maxLimit = Number(settings.max_generate_limit || 3);
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var subSheet = ensureSubmissionsSheet_(ss);
-  var existing = findSubmissionRow_(cleanAccount);
+  var matching = findSubmissionsByAccount_(cleanAccount);
 
-  var currentUsed = existing ? Number(existing.data.jumlah_generate || 0) : 0;
+  var currentUsed = matching.count;
   if (currentUsed >= maxLimit) {
     return jsonResponse_({
       ok: false,
-      message: 'Batas maksimal pembuatan/edit surat (' + maxLimit + ' kali) telah tercapai.',
+      message: 'Batas maksimal pembuatan surat (' + maxLimit + ' kali) telah tercapai.',
     });
   }
 
-  var reuseNumber =
-    String(settings.reuse_letter_number_on_edit || 'TRUE').toUpperCase() === 'TRUE';
-  var seqNumber =
-    existing && reuseNumber && existing.data.nomor_surat
-      ? normalizeSeqFromStored_(existing.data.nomor_surat, settings)
-      : allocateNextSeqNumber_(settings);
+  // Setiap pembuatan/perbaikan selalu mendapat nomor surat baru & baris baru
+  var seqNumber = allocateNextSeqNumber_(settings);
 
   var nomorSuratFull = formatFullLetterNumber_(settings, seqNumber);
   var tanggalSurat = formatTanggalIndo_(new Date());
@@ -429,7 +434,6 @@ function handleSubmit_(payload) {
     seqNumber: seqNumber,
     nomorSuratFull: nomorSuratFull,
     tanggalSurat: tanggalSurat,
-    oldDriveFileId: existing ? existing.data.drive_file_id : '',
   });
 
   var nextUsed = currentUsed + 1;
@@ -448,7 +452,7 @@ function handleSubmit_(payload) {
   });
 
   var nowIso = new Date().toISOString();
-  var createdAt = existing ? existing.data.created_at || nowIso : nowIso;
+  var createdAt = nowIso;
 
   var rowObject = {
     nomor_akun: student.nomor_akun,
@@ -480,13 +484,8 @@ function handleSubmit_(payload) {
     return rowObject[key];
   });
 
-  if (existing) {
-    subSheet
-      .getRange(existing.rowIndex, 1, 1, rowValues.length)
-      .setValues([rowValues]);
-  } else {
-    subSheet.appendRow(rowValues);
-  }
+  // Selalu buat baris baru di Permohonan_Surat (maksimal 3 baris per Nomor Akun)
+  subSheet.appendRow(rowValues);
 
   return jsonResponse_({
     ok: true,
@@ -556,7 +555,12 @@ function fillTemplateDocument_(docId, opts) {
   var baseUrl = String(
     (opts.settings && opts.settings.web_base_url) || 'https://surat-izin-ukin.pages.dev'
   ).replace(/\/+$/, '');
-  var qrContent = baseUrl + '/?verify=' + encodeURIComponent(student.nomor_akun);
+  var qrContent =
+    baseUrl +
+    '/?verify=' +
+    encodeURIComponent(student.nomor_akun) +
+    '&no=' +
+    encodeURIComponent(opts.seqNumber);
   insertQrCodeImageInDocument_(doc, qrContent);
 
   doc.saveAndClose();
@@ -578,21 +582,14 @@ function generatePdfLetter_(opts) {
 
   fillTemplateDocument_(copyFile.getId(), opts);
 
-  var safeName = (opts.namaLengkap || student.nama_lengkap).replace(/[^a-zA-Z0-9]+/g, '_');
+  // Nama file PDF konsisten sama antar perbaikan (menggunakan nama & nomor akun master)
+  var safeName = student.nama_lengkap.replace(/[^a-zA-Z0-9]+/g, '_');
   var pdfName = 'Surat_Izin_UKIN_' + student.nomor_akun + '_' + safeName + '.pdf';
   var pdfBlob = copyFile.getAs(MimeType.PDF).setName(pdfName);
   var pdfFile = outputFolder.createFile(pdfBlob);
   pdfFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
   copyFile.setTrashed(true);
-
-  var overwriteDrive =
-    String(settings.overwrite_drive_file || 'TRUE').toUpperCase() === 'TRUE';
-  if (overwriteDrive && opts.oldDriveFileId) {
-    try {
-      DriveApp.getFileById(opts.oldDriveFileId).setTrashed(true);
-    } catch (ignoreErr) {}
-  }
 
   return {
     fileId: pdfFile.getId(),
@@ -603,9 +600,9 @@ function generatePdfLetter_(opts) {
 
 function fetchQrBlob_(qrText) {
   var urls = [
-    'https://api.qrserver.com/v1/create-qr-code/?size=280x280&ecc=M&margin=8&data=' +
+    'https://quickchart.io/qr?size=300&ecLevel=M&margin=3&format=png&text=' +
       encodeURIComponent(qrText),
-    'https://quickchart.io/qr?size=280&ecLevel=M&margin=2&text=' +
+    'https://api.qrserver.com/v1/create-qr-code/?size=300x300&ecc=M&margin=8&data=' +
       encodeURIComponent(qrText),
   ];
 
@@ -613,8 +610,10 @@ function fetchQrBlob_(qrText) {
     try {
       var res = UrlFetchApp.fetch(urls[i], { muteHttpExceptions: true });
       if (res.getResponseCode() === 200) {
+        var headers = res.getHeaders();
+        var contentType = String(headers['Content-Type'] || headers['content-type'] || '').toLowerCase();
         var blob = res.getBlob().setName('qr-verifikasi.png');
-        if (blob.getBytes().length > 100) {
+        if ((contentType === '' || contentType.indexOf('image/') !== -1) && blob.getBytes().length > 100) {
           return blob;
         }
       }
@@ -657,6 +656,51 @@ function insertQrCodeImageInDocument_(doc, qrText) {
       }
 
       found = container.findText(pattern);
+    }
+  }
+
+  // Fallback jika {{QR Code}} terpecah oleh formatting berbeda dalam paragraf/tabel
+  if (!replacedAny) {
+    for (var c = 0; c < containers.length; c++) {
+      var paragraphs = containers[c].getParagraphs();
+      for (var p = 0; p < paragraphs.length; p++) {
+        var para = paragraphs[p];
+        if (/\{\{\s*QR\s*Code\s*\}\}/i.test(para.getText())) {
+          para.clear();
+          if (qrBlob) {
+            var img = para.insertInlineImage(0, qrBlob);
+            img.setWidth(88);
+            img.setHeight(88);
+          } else {
+            para.setText('Verifikasi: ' + qrText);
+          }
+          replacedAny = true;
+        }
+      }
+      var tables = containers[c].getTables ? containers[c].getTables() : [];
+      for (var t = 0; t < tables.length; t++) {
+        var table = tables[t];
+        for (var r = 0; r < table.getNumRows(); r++) {
+          var row = table.getRow(r);
+          for (var col = 0; col < row.getNumCells(); col++) {
+            var cellParas = row.getCell(col).getParagraphs();
+            for (var cp = 0; cp < cellParas.length; cp++) {
+              var cellPara = cellParas[cp];
+              if (/\{\{\s*QR\s*Code\s*\}\}/i.test(cellPara.getText())) {
+                cellPara.clear();
+                if (qrBlob) {
+                  var cImg = cellPara.insertInlineImage(0, qrBlob);
+                  cImg.setWidth(88);
+                  cImg.setHeight(88);
+                } else {
+                  cellPara.setText('Verifikasi: ' + qrText);
+                }
+                replacedAny = true;
+              }
+            }
+          }
+        }
+      }
     }
   }
 
@@ -1184,12 +1228,15 @@ function findMasterStudent_(nomorAkun) {
   return null;
 }
 
-function findSubmissionRow_(nomorAkun) {
+function findSubmissionsByAccount_(nomorAkun) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(SHEET_SUBMISSIONS);
-  if (!sheet) return null;
+  if (!sheet) {
+    return { count: 0, rows: [], latest: null };
+  }
 
   var rows = sheet.getDataRange().getDisplayValues();
+  var matches = [];
   for (var i = 1; i < rows.length; i++) {
     if (String(rows[i][0] || '').trim() === nomorAkun) {
       var dataObj = {};
@@ -1197,13 +1244,18 @@ function findSubmissionRow_(nomorAkun) {
         dataObj[header] = rows[i][idx] || '';
       });
       dataObj.jumlah_generate = Number(dataObj.jumlah_generate || 0);
-      return {
+      matches.push({
         rowIndex: i + 1,
         data: dataObj,
-      };
+      });
     }
   }
-  return null;
+
+  return {
+    count: matches.length,
+    rows: matches,
+    latest: matches.length > 0 ? matches[matches.length - 1] : null,
+  };
 }
 
 function formatTanggalIndo_(dateObj) {

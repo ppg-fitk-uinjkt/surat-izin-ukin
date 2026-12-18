@@ -17,7 +17,9 @@ import { VerifyDocumentPage } from './components/letter/VerifyDocumentPage';
 import { Card } from './components/ui/Card';
 
 export default function App() {
-  const verifyAccount = new URLSearchParams(window.location.search).get('verify');
+  const urlParams = new URLSearchParams(window.location.search);
+  const verifyAccount = urlParams.get('verify');
+  const verifyNo = urlParams.get('no') || '';
   const [config, setConfig] = useState(null);
   const [configLoading, setConfigLoading] = useState(true);
   const [configError, setConfigError] = useState('');
@@ -172,7 +174,7 @@ export default function App() {
 
       <main className="relative z-10 flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
         {verifyAccount ? (
-          <VerifyDocumentPage verifyAccount={verifyAccount} />
+          <VerifyDocumentPage verifyAccount={verifyAccount} verifyNo={verifyNo} />
         ) : configLoading ? (
           <Card className="flex flex-col items-center justify-center py-16 text-slate-500 gap-3 shadow-xl">
             <Loader2 className="w-7 h-7 animate-spin text-[#0C4A8A]" />

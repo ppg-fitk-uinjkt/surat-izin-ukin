@@ -43,18 +43,25 @@ export async function lookupStudentByAccount(nomorAkun) {
 }
 
 /**
- * Memverifikasi keaslian dokumen surat dari hasil scan QR Code (?verify=nomor_akun).
+ * Memverifikasi keaslian dokumen surat dari hasil scan QR Code (?verify=nomor_akun&no=nomor_surat).
  */
-export async function verifyDocumentByAccount(nomorAkun) {
+export async function verifyDocumentByAccount(nomorAkun, nomorSurat = '') {
   const cleanAccount = String(nomorAkun || '').trim();
   if (!cleanAccount) {
     return { ok: false, message: 'Parameter verifikasi tidak ditemukan.' };
   }
 
   const endpoint = ensureEndpoint();
-  const url = `${endpoint}?action=verify&nomor_akun=${encodeURIComponent(
-    cleanAccount
-  )}&_t=${Date.now()}`;
+  const params = new URLSearchParams({
+    action: 'verify',
+    nomor_akun: cleanAccount,
+    _t: String(Date.now()),
+  });
+  if (nomorSurat) {
+    params.set('no', String(nomorSurat).trim());
+  }
+
+  const url = `${endpoint}?${params.toString()}`;
   const res = await fetch(url, { method: 'GET' });
   if (!res.ok) {
     throw new Error('Gagal menghubungi server verifikasi dokumen.');

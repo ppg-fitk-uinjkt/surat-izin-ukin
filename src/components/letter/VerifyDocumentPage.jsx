@@ -18,7 +18,7 @@ import { Button } from '../ui/Button';
 /**
  * Halaman verifikasi keaslian surat resmi saat QR Code di-scan (?verify=NOMOR_AKUN).
  */
-export function VerifyDocumentPage({ verifyAccount }) {
+export function VerifyDocumentPage({ verifyAccount, verifyNo = '' }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [docData, setDocData] = useState(null);
@@ -28,7 +28,7 @@ export function VerifyDocumentPage({ verifyAccount }) {
     setLoading(true);
     setError('');
 
-    verifyDocumentByAccount(verifyAccount)
+    verifyDocumentByAccount(verifyAccount, verifyNo)
       .then((res) => {
         if (!active) return;
         if (res?.ok && res?.data?.valid) {
@@ -51,7 +51,7 @@ export function VerifyDocumentPage({ verifyAccount }) {
     return () => {
       active = false;
     };
-  }, [verifyAccount]);
+  }, [verifyAccount, verifyNo]);
 
   const handleBackHome = () => {
     window.location.href = window.location.pathname;

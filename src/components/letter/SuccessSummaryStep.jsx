@@ -90,10 +90,11 @@ export function SuccessSummaryStep({
               Perubahan data tidak dapat dilakukan kembali.
             </AlertBanner>
           ) : (
-            <AlertBanner variant="info" title="Masih Tersedia Fitur Edit">
+            <AlertBanner variant="info" title="Masih Tersedia Kuota Perbaikan">
               Jika ada perubahan jadwal atau data, Anda masih memiliki{' '}
-              <strong>{quota.remaining} kesempatan edit</strong>. Perubahan akan
-              menimpa data lama dan mengirim PDF terbaru ke email Anda.
+              <strong>{quota.remaining} kesempatan</strong> untuk membuat surat
+              perbaikan (terbit dengan nomor surat baru dan dikirim ulang ke
+              email Anda).
             </AlertBanner>
           )}
         </div>

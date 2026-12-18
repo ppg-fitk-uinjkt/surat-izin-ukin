@@ -181,10 +181,11 @@ export function LetterFormStep({
       )}
 
       {isEditMode && (
-        <AlertBanner variant="warning" title="Mode Edit Surat">
-          Data isian terakhir Anda sudah dimuat otomatis. Saat Anda menyetujui
-          pratinjau dan mengirim ulang, data lama akan tertimpa dan PDF terbaru
-          dikirim ke email Anda.
+        <AlertBanner variant="warning" title="Mode Perbaikan Surat (Nomor Surat Baru)">
+          Data pengajuan terakhir Anda sudah dimuat untuk memudahkan perbaikan.
+          Saat disetujui dan dikirim, sistem akan menerbitkan surat baru dengan{' '}
+          <strong>nomor surat baru</strong> (tercatat sebagai baris baru pada
+          riwayat) dan mengirim PDF terbaru ke email Anda.
         </AlertBanner>
       )}
 
