@@ -108,6 +108,7 @@ function setupAwalSistem() {
     ['contact_helpdesk', 'fitk@apps.uinjkt.ac.id', 'Email kontak bantuan'],
     ['signer_name', 'Nur Luthfi Rizqa Herianingtyas, M.Pd', 'Nama penandatangan surat (Kaprodi PPG)'],
     ['signer_nip', '199404012020122019', 'NIP penandatangan surat'],
+    ['web_base_url', 'https://surat-izin-ukin.pages.dev', 'URL web aktif untuk tautan verifikasi QR Code pada surat'],
   ];
 
   upsertMissingSettings_(settingsSheet, defaultSettings, {
@@ -181,6 +182,11 @@ function doGet(e) {
       return handleLookup_(nomorAkun);
     }
 
+    if (action === 'verify') {
+      var verifyAkun = (e && e.parameter && e.parameter.nomor_akun) || '';
+      return handleVerify_(verifyAkun);
+    }
+
     return jsonResponse_({ ok: false, message: 'Action GET tidak dikenal.' });
   } catch (err) {
     return jsonResponse_({ ok: false, message: 'Server error: ' + err.message });
@@ -246,6 +252,51 @@ function handleLookup_(nomorAkun) {
   });
 }
 
+function handleVerify_(nomorAkun) {
+  var cleanAccount = String(nomorAkun || '').trim();
+  if (!cleanAccount) {
+    return jsonResponse_({ ok: false, message: 'Parameter verifikasi tidak valid.' });
+  }
+
+  var settings = getSettingsMap_();
+  var existing = findSubmissionRow_(cleanAccount);
+  if (!existing || Number(existing.data.jumlah_generate || 0) < 1) {
+    return jsonResponse_({
+      ok: false,
+      message: 'Dokumen tidak ditemukan atau belum pernah diterbitkan secara resmi.',
+    });
+  }
+
+  var sub = existing.data;
+  var seqNumber = normalizeSeqFromStored_(sub.nomor_surat, settings);
+  var nomorSuratFull = formatFullLetterNumber_(settings, seqNumber);
+
+  return jsonResponse_({
+    ok: true,
+    data: {
+      valid: true,
+      nomor_surat_full: nomorSuratFull,
+      tanggal_surat: sub.tanggal_surat,
+      nama_lengkap: sub.nama_lengkap,
+      nomor_akun: sub.nomor_akun,
+      bidang_studi: sub.bidang_studi,
+      kelas_ppg: sub.kelas_ppg,
+      panggilan: sub.panggilan,
+      nama_kepala_sekolah: sub.nama_kepala_sekolah,
+      jenis_sekolah: sub.jenis_sekolah || 'Sekolah / Madrasah',
+      nama_sekolah: sub.nama_sekolah,
+      kelas_mengajar: sub.kelas_mengajar,
+      mata_pelajaran: sub.mata_pelajaran,
+      hari_tanggal_pelaksanaan: sub.hari_tanggal_pelaksanaan,
+      pukul_mulai: sub.pukul_mulai,
+      pukul_selesai: sub.pukul_selesai,
+      signer_name: settings.signer_name || 'Nur Luthfi Rizqa Herianingtyas, M.Pd',
+      signer_nip: settings.signer_nip || '199404012020122019',
+      updated_at: sub.updated_at,
+    },
+  });
+}
+
 /**
  * Menghasilkan pratinjau PDF asli langsung dari Template Google Docs (tidak memotong kuota
  * dan tidak meninggalkan file sementara di Google Drive).
@@ -298,6 +349,7 @@ function handlePreview_(payload) {
   var copyFile = DriveApp.getFileById(templateId).makeCopy(tempName, outputFolder);
 
   fillTemplateDocument_(copyFile.getId(), {
+    settings: settings,
     student: student,
     namaLengkap: finalNama,
     payload: payload,
@@ -501,16 +553,11 @@ function fillTemplateDocument_(docId, opts) {
     body.replaceText(escapeRegex_(placeholder), replacements[placeholder]);
   });
 
-  var qrContent =
-    'SURAT IZIN UKIN PPG FITK UIN JAKARTA | No: ' +
-    opts.nomorSuratFull +
-    ' | NIM: ' +
-    student.nomor_akun +
-    ' | Nama: ' +
-    (opts.namaLengkap || student.nama_lengkap) +
-    ' | Sekolah: ' +
-    (payload.nama_sekolah || '');
-  insertQrCodeImage_(body, '{{QR Code}}', qrContent);
+  var baseUrl = String(
+    (opts.settings && opts.settings.web_base_url) || 'https://surat-izin-ukin.pages.dev'
+  ).replace(/\/+$/, '');
+  var qrContent = baseUrl + '/?verify=' + encodeURIComponent(student.nomor_akun);
+  insertQrCodeImageInDocument_(doc, qrContent);
 
   doc.saveAndClose();
 }
@@ -554,29 +601,66 @@ function generatePdfLetter_(opts) {
   };
 }
 
-function insertQrCodeImage_(body, tag, qrText) {
-  var found = body.findText(escapeRegex_(tag));
-  if (!found) return;
+function fetchQrBlob_(qrText) {
+  var urls = [
+    'https://api.qrserver.com/v1/create-qr-code/?size=280x280&ecc=M&margin=8&data=' +
+      encodeURIComponent(qrText),
+    'https://quickchart.io/qr?size=280&ecLevel=M&margin=2&text=' +
+      encodeURIComponent(qrText),
+  ];
 
-  var textEl = found.getElement().asText();
-  var parent = textEl.getParent();
-  textEl.setText('');
+  for (var i = 0; i < urls.length; i++) {
+    try {
+      var res = UrlFetchApp.fetch(urls[i], { muteHttpExceptions: true });
+      if (res.getResponseCode() === 200) {
+        var blob = res.getBlob().setName('qr-verifikasi.png');
+        if (blob.getBytes().length > 100) {
+          return blob;
+        }
+      }
+    } catch (ignoreErr) {}
+  }
+  return null;
+}
 
-  try {
-    var qrUrl =
-      'https://quickchart.io/qr?size=140&margin=1&text=' +
-      encodeURIComponent(qrText);
-    var response = UrlFetchApp.fetch(qrUrl, { muteHttpExceptions: true });
-    if (response.getResponseCode() === 200) {
-      var imgBlob = response.getBlob().setName('qr.png');
-      var inserted = parent.asParagraph().insertInlineImage(0, imgBlob);
-      inserted.setWidth(78);
-      inserted.setHeight(78);
-      return;
+function insertQrCodeImageInDocument_(doc, qrText) {
+  var qrBlob = fetchQrBlob_(qrText);
+  var containers = [doc.getBody(), doc.getFooter(), doc.getHeader()].filter(Boolean);
+  var pattern = '\\{\\{\\s*QR\\s*Code\\s*\\}\\}';
+  var replacedAny = false;
+
+  for (var i = 0; i < containers.length; i++) {
+    var container = containers[i];
+    var found = container.findText(pattern);
+    while (found) {
+      replacedAny = true;
+      var textEl = found.getElement().asText();
+      var parent = textEl.getParent();
+      var startIdx = found.getStartOffset();
+      var endIdx = found.getEndOffsetInclusive();
+      textEl.deleteText(startIdx, endIdx);
+
+      if (qrBlob) {
+        try {
+          var childIndex = parent.getChildIndex(textEl);
+          var inserted =
+            parent.getType() === DocumentApp.ElementType.LIST_ITEM
+              ? parent.asListItem().insertInlineImage(childIndex, qrBlob)
+              : parent.asParagraph().insertInlineImage(childIndex, qrBlob);
+          inserted.setWidth(88);
+          inserted.setHeight(88);
+        } catch (imgErr) {
+          textEl.setText('Verifikasi: ' + qrText);
+        }
+      } else {
+        textEl.setText('Verifikasi: ' + qrText);
+      }
+
+      found = container.findText(pattern);
     }
-  } catch (err) {}
+  }
 
-  textEl.setText('[Terverifikasi: ' + qrText + ']');
+  return replacedAny;
 }
 
 function escapeHtml_(str) {

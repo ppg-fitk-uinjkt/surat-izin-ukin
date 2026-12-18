@@ -13,9 +13,11 @@ import { AccountLookupStep } from './components/letter/AccountLookupStep';
 import { LetterFormStep } from './components/letter/LetterFormStep';
 import { SuccessSummaryStep } from './components/letter/SuccessSummaryStep';
 import { LetterPreviewModal } from './components/letter/LetterPreviewModal';
+import { VerifyDocumentPage } from './components/letter/VerifyDocumentPage';
 import { Card } from './components/ui/Card';
 
 export default function App() {
+  const verifyAccount = new URLSearchParams(window.location.search).get('verify');
   const [config, setConfig] = useState(null);
   const [configLoading, setConfigLoading] = useState(true);
   const [configError, setConfigError] = useState('');
@@ -169,7 +171,9 @@ export default function App() {
       <HeaderBar config={config} />
 
       <main className="relative z-10 flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
-        {configLoading ? (
+        {verifyAccount ? (
+          <VerifyDocumentPage verifyAccount={verifyAccount} />
+        ) : configLoading ? (
           <Card className="flex flex-col items-center justify-center py-16 text-slate-500 gap-3 shadow-xl">
             <Loader2 className="w-7 h-7 animate-spin text-[#0C4A8A]" />
             <p className="text-sm font-medium">Memuat konfigurasi layanan...</p>

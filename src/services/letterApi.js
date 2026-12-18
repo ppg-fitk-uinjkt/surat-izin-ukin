@@ -43,6 +43,26 @@ export async function lookupStudentByAccount(nomorAkun) {
 }
 
 /**
+ * Memverifikasi keaslian dokumen surat dari hasil scan QR Code (?verify=nomor_akun).
+ */
+export async function verifyDocumentByAccount(nomorAkun) {
+  const cleanAccount = String(nomorAkun || '').trim();
+  if (!cleanAccount) {
+    return { ok: false, message: 'Parameter verifikasi tidak ditemukan.' };
+  }
+
+  const endpoint = ensureEndpoint();
+  const url = `${endpoint}?action=verify&nomor_akun=${encodeURIComponent(
+    cleanAccount
+  )}&_t=${Date.now()}`;
+  const res = await fetch(url, { method: 'GET' });
+  if (!res.ok) {
+    throw new Error('Gagal menghubungi server verifikasi dokumen.');
+  }
+  return res.json();
+}
+
+/**
  * Membuat pratinjau surat langsung dari Template Google Docs yang tersedia (tidak memotong kuota).
  */
 export async function previewLetterFromTemplate(payload) {
